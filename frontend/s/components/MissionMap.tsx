@@ -237,7 +237,7 @@ const createLocalBaseLayer = (AMap: any, container: HTMLDivElement) => {
   return layer;
 };
 
-export function MissionMap({ overlay }: { overlay: MapOverlay | null | undefined }) {
+export function MissionMap({ overlay, presentation = "full" }: { overlay: MapOverlay | null | undefined; presentation?: "full" | "vehicle" }) {
   const locale = useAppStore((state) => state.preferences.locale);
   const fallbackOverlay = useMemo<MapOverlay>(() => ({
     centerLabel: t(locale, { "zh-CN": "观音桥步行街", "en-US": "Guanyinqiao" }),
@@ -475,8 +475,8 @@ export function MissionMap({ overlay }: { overlay: MapOverlay | null | undefined
   };
 
   useEffect(() => {
-    locateUser();
-  }, []);
+    if (presentation === "full") locateUser();
+  }, [presentation]);
 
   useEffect(() => {
     setActivePointId(userPoint?.id ?? activeOverlay.destination.id);
@@ -650,7 +650,7 @@ export function MissionMap({ overlay }: { overlay: MapOverlay | null | undefined
       <div className="panelHeader mapStageHeader">
         <div>
           <span className="eyebrow">Route</span>
-          <h3>{t(locale, { "zh-CN": "实时地图", "en-US": "Live Map" })}</h3>
+          <h3>{presentation === "vehicle" ? (isLiveMap ? "行程地图" : "路线示意") : t(locale, { "zh-CN": "实时地图", "en-US": "Live Map" })}</h3>
         </div>
 
         <div className="mapToolbar">
@@ -677,10 +677,10 @@ export function MissionMap({ overlay }: { overlay: MapOverlay | null | undefined
       </div>
 
       <div className="mapSummaryBar">
-        <span>{displayAreaName}</span>
+        <span>{presentation === "vehicle" ? activeOverlay.destination.label : displayAreaName}</span>
         <span>{activeOverlay.distanceKm?.toFixed(1) ?? "-"} km</span>
         <span>{activeOverlay.durationMin?.toFixed(0) ?? "-"} min</span>
-        <span>{activeOverlay.provider}</span>
+        {presentation === "full" && <span>{activeOverlay.provider}</span>}
       </div>
 
       <div className="realMapCanvas realMapCanvasLarge">
@@ -729,7 +729,7 @@ export function MissionMap({ overlay }: { overlay: MapOverlay | null | undefined
             </svg>
 
             <div className="mapPreviewHint">
-              {amapKey
+              {presentation === "vehicle" ? "路线示意 · 非实时路况" : amapKey
                 ? t(locale, { "zh-CN": "真实地图暂不可用，已切换为路线预览。", "en-US": "Live map unavailable. Showing route preview." })
                 : t(locale, { "zh-CN": "未检测到地图 Key，当前显示本地路线预览。", "en-US": "Map key not found. Showing local route preview." })}
             </div>

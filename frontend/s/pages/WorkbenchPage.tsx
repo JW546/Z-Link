@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { backend } from "../api/adapter";
-import { MissionWalkthrough } from "../components/MissionWalkthrough";
+import { VehicleCockpit } from "./VehicleCockpit";
 import { PolicyPage } from "./PolicyPage";
-import { localeMeta, starterTemplates, t } from "../lib/i18n";
+import { localeMeta, t } from "../lib/i18n";
 import { useAppStore } from "../store/useAppStore";
 
 type SpeechCtor = new () => SpeechRecognition;
@@ -80,68 +80,6 @@ function JsonInspector({ value, title = "原始 JSON" }: { value: unknown; title
       <summary>{title}</summary>
       <pre>{JSON.stringify(value ?? {}, null, 2)}</pre>
     </details>
-  );
-}
-
-function MissionInputPanel({
-  inputText,
-  setInputText,
-  selectedTemplate,
-  setSelectedTemplate,
-  onVoice,
-  voiceState,
-  voiceMessage,
-  onAnalyze,
-  onExecute,
-  loading,
-  executing,
-  hasPlan
-}: {
-  inputText: string;
-  setInputText: (value: string) => void;
-  selectedTemplate: string;
-  setSelectedTemplate: (value: string) => void;
-  onVoice: () => void;
-  voiceState: string;
-  voiceMessage: string;
-  onAnalyze: () => void;
-  onExecute: () => void;
-  loading: boolean;
-  executing: boolean;
-  hasPlan: boolean;
-}) {
-  const preferences = useAppStore((state) => state.preferences);
-  const locale = preferences.locale;
-  return (
-    <section id="mission" className="missionInputPanel cardPanel">
-      <div className="panelHeader">
-        <div>
-          <span className="eyebrow">Mission Input</span>
-          <h3>自然语言任务输入</h3>
-        </div>
-        <StatusBadge tone={hasPlan ? "good" : "warn"}>{hasPlan ? "READY" : "PENDING"}</StatusBadge>
-      </div>
-      <select
-        value={selectedTemplate}
-        onChange={(event) => {
-          setSelectedTemplate(event.target.value);
-          if (event.target.value) setInputText(event.target.value);
-        }}
-      >
-        <option value="">选择演示模板</option>
-        {starterTemplates[locale].map((template) => (
-          <option key={template} value={template}>{template}</option>
-        ))}
-      </select>
-      <label className="fieldLabel" htmlFor="mission-intent">任务意图</label>
-      <textarea id="mission-intent" className="missionInput cockpitInput" value={inputText} onChange={(event) => setInputText(event.target.value)} />
-      <div className="commandBar">
-        <button onClick={onAnalyze} disabled={loading || !inputText.trim()}>{loading ? "生成中" : "生成协同方案"}</button>
-        <button className="ghostButton" onClick={onExecute} disabled={executing || loading || !hasPlan}>{executing ? "回放中" : "执行仿真回放"}</button>
-        <button className={voiceState === "listening" ? "ghostButton active" : "ghostButton"} onClick={onVoice}>语音</button>
-        <span className="supportText">{voiceMessage}</span>
-      </div>
-    </section>
   );
 }
 
@@ -585,7 +523,6 @@ function RuntimeCollaborationPanel({
 }
 
 export function WorkbenchPage({ view = "task" }: { view?: "task" | "experiments" }) {
-  const inputText = useAppStore((state) => state.inputText);
   const planResult = useAppStore((state) => state.planResult);
   const loading = useAppStore((state) => state.loading);
   const executing = useAppStore((state) => state.executing);
@@ -600,7 +537,6 @@ export function WorkbenchPage({ view = "task" }: { view?: "task" | "experiments"
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const [voiceState, setVoiceState] = useState<"idle" | "listening" | "unsupported">("idle");
   const [voiceMessage, setVoiceMessage] = useState("可直接口述任务。");
-  const [selectedTemplate, setSelectedTemplate] = useState("");
   const [scenarios, setScenarios] = useState<DashboardMap[]>([]);
   const [simulationScenarios, setSimulationScenarios] = useState<DashboardMap[]>([]);
   const [selectedSimulationScenario, setSelectedSimulationScenario] = useState("hospital-emergency");
@@ -615,7 +551,6 @@ export function WorkbenchPage({ view = "task" }: { view?: "task" | "experiments"
   const [faultTarget, setFaultTarget] = useState("UAV-CQ-007");
   const [reportMarkdown, setReportMarkdown] = useState("");
   const [experimentError, setExperimentError] = useState("");
-  const lastAction = useAppStore(state => state.lastAction);
   const runAction = (action: () => Promise<unknown>) => { setExperimentError(""); void action().catch(error => setExperimentError(error instanceof Error ? error.message : String(error))); };
 
   const locale = preferences.locale;
@@ -681,7 +616,6 @@ export function WorkbenchPage({ view = "task" }: { view?: "task" | "experiments"
 
   const runScenario = async (scenario: DashboardMap) => {
     const text = asText(scenario.defaultIntentText, "");
-    setSelectedTemplate(asText(scenario.scenarioId, ""));
     setInputText(text);
     await analyzeAndPlan();
   };
@@ -733,31 +667,9 @@ export function WorkbenchPage({ view = "task" }: { view?: "task" | "experiments"
     }
   };
 
-  if (view === "task") return (
-    <div className="stackPage courseWorkbench">
-      <header className="coursePageHeading"><span className="eyebrow">Z-LINK / MISSION WORKSPACE</span><h1>协同任务</h1><p>一句意图，从任务契约到有据可查的路线决策。</p></header>
-        <MissionInputPanel
-          inputText={inputText}
-          setInputText={setInputText}
-          selectedTemplate={selectedTemplate}
-          setSelectedTemplate={setSelectedTemplate}
-          onVoice={startVoiceInput}
-          voiceState={voiceState}
-          voiceMessage={voiceMessage}
-          onAnalyze={() => void analyzeAndPlan()}
-          onExecute={() => void executePlan()}
-          loading={loading}
-          executing={executing}
-          hasPlan={Boolean(planResult)}
-        />
-
-      <p className="taskFeedback" role="status">{lastAction || "输入任务后生成方案；下方六步对应作业图的核心链路。"}</p>
-      <MissionWalkthrough />
-      <details className="cardPanel technicalDetails"><summary>任务产物与执行记录</summary><p>执行状态：{asText(planResult?.executionStatus, "尚未执行")}</p><pre>{JSON.stringify({ executionTimeline: planResult?.executionTimeline, compileStatus: planResult?.compileStatus, dslFilePath: planResult?.dslFilePath, javaCode: planResult?.javaCode }, null, 2)}</pre><JsonInspector value={planResult} title="完整接口响应（调试）" /></details>
-    </div>
-  );
-  return <div className="stackPage courseExperiments">
-    <header className="coursePageHeading"><span className="eyebrow">F06 · M06 / EXPERIMENTS</span><h1>实验与评估</h1><p>对照 baseline、观察故障后的重规划，再检查策略优化结果。实验结果按当前后端响应展示。</p></header>
+  if (view === "task") return <VehicleCockpit onVoice={startVoiceInput} voiceState={voiceState} voiceMessage={voiceMessage} />;
+  return <div className="stackPage engineeringExperiments">
+    <header className="engineeringHeading"><span className="eyebrow">ENGINEERING / VALIDATION</span><h1>实验与评估</h1><p>对照 baseline、观察故障后的重规划，再检查策略优化结果。实验结果按当前后端响应展示。</p></header>
     {experimentError && <p role="alert" className="sourceNote">实验失败：{experimentError}</p>}
     <PolicyPage />
     <details className="cardPanel technicalDetails"><summary>场景库：载入场景并生成方案</summary><div className="scenarioGrid">{scenarios.map(scenario => <ScenarioCard key={asText(scenario.scenarioId)} scenario={scenario} onRun={s => runAction(() => runScenario(s))} />)}</div>{!scenarios.length && <p>未获取到场景库。</p>}</details>
