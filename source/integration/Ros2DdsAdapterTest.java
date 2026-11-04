@@ -50,6 +50,10 @@ public class Ros2DdsAdapterTest {
             "custom mode maps final decision to RouteDecision message");
         require(hasCommandPayload(plan, "/coordination/final_decision", "selected_route"),
             "custom final decision command uses structured fields");
+        require(hasCommandPayload(plan, "/intent/contract", "task_type"),
+            "custom intent contract command uses structured task_type");
+        require(hasCommandPayload(plan, "/intent/contract", "time_limit_minutes"),
+            "custom intent contract command uses structured time_limit_minutes");
         require(hasMode(plan, "custom_ros2_messages"), "custom commands declare custom ROS2 message mode");
     }
 

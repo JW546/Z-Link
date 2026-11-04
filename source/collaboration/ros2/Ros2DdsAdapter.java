@@ -205,6 +205,8 @@ public class Ros2DdsAdapter {
         }
         return "{" + common + ", mission_id: '" + quote(value(payload, "missionId", "MSN-RUNTIME"))
             + "', natural_language: '" + quote(value(payload, "naturalLanguage", ""))
+            + "', task_type: '" + quote(value(payload, "taskType", ""))
+            + "', time_limit_minutes: " + longValue(payload.get("timeLimitMinutes"), 0L)
             + "', dsl_contract: '" + quote(value(payload, "dslContract", ""))
             + "', required_agents: " + stringArray(value(payload, "requiredAgents", ""))
             + ", default_status_interval_ms: " + longValue(payload.get("defaultStatusIntervalMs"), 500L) + "}";

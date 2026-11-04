@@ -1,0 +1,668 @@
+[
+  {
+    "id": "A01",
+    "path": "/api/health",
+    "handler": "health",
+    "line": 152,
+    "methods": [
+      "GET"
+    ],
+    "inputs": [],
+    "outputs": [
+      "ok",
+      "service",
+      "timestamp",
+      "message",
+      "qwen"
+    ]
+  },
+  {
+    "id": "A02",
+    "path": "/api/auth/login",
+    "handler": "login",
+    "line": 169,
+    "methods": [
+      "POST"
+    ],
+    "inputs": [
+      "username",
+      "password"
+    ],
+    "outputs": [
+      "token",
+      "user"
+    ]
+  },
+  {
+    "id": "A03",
+    "path": "/api/auth/logout",
+    "handler": "logout",
+    "line": 191,
+    "methods": [
+      "POST"
+    ],
+    "inputs": [],
+    "outputs": []
+  },
+  {
+    "id": "A04",
+    "path": "/api/capabilities",
+    "handler": "listCapabilities",
+    "line": 196,
+    "methods": [
+      "GET"
+    ],
+    "inputs": [],
+    "outputs": [
+      "ok",
+      "updatedAt",
+      "summary",
+      "groups"
+    ]
+  },
+  {
+    "id": "A05",
+    "path": "/api/capability/action",
+    "handler": "capabilityAction",
+    "line": 206,
+    "methods": [
+      "POST"
+    ],
+    "inputs": [
+      "capabilityId",
+      "action",
+      "input",
+      "episodes"
+    ],
+    "outputs": [
+      "capabilityId",
+      "action",
+      "timestamp",
+      "mode",
+      "data",
+      "simulated"
+    ]
+  },
+  {
+    "id": "A06",
+    "path": "/api/nlu/parse",
+    "handler": "parseIntent",
+    "line": 259,
+    "methods": [
+      "POST"
+    ],
+    "inputs": [
+      "text（requestText 必填；simulate 有默认回退）"
+    ],
+    "outputs": [
+      "intentSummary",
+      "confidence",
+      "agentNarrative",
+      "entities",
+      "constraints",
+      "risks",
+      "naturalLanguagePlanHint"
+    ]
+  },
+  {
+    "id": "A07",
+    "path": "/api/agent/plan",
+    "handler": "generatePlan",
+    "line": 277,
+    "methods": [
+      "POST"
+    ],
+    "inputs": [
+      "text（requestText 必填；simulate 有默认回退）"
+    ],
+    "outputs": [
+      "missionId",
+      "planNarrative",
+      "agentNarrative",
+      "dslPreview",
+      "dslFilePath",
+      "javaFilePath",
+      "javaClassName",
+      "compileStatus",
+      "javaCode",
+      "steps",
+      "subscribeTopics",
+      "publishTopics",
+      "kpis",
+      "linkStrategy",
+      "mapOverlay",
+      "collaboration",
+      "platformPlan",
+      "structuredDsl",
+      "ddsSimulation",
+      "communicationLogs",
+      "riskWarnings",
+      "riskAssessment",
+      "topicTopology",
+      "activeFaults",
+      "fallbackStrategies",
+      "ddsRuntimeMode",
+      "executionTimeline",
+      "dashboardTrace"
+    ]
+  },
+  {
+    "id": "A08",
+    "path": "/api/agent/execute",
+    "handler": "executeMission",
+    "line": 826,
+    "methods": [
+      "POST"
+    ],
+    "inputs": [
+      "missionId",
+      "text"
+    ],
+    "outputs": [
+      "message"
+    ]
+  },
+  {
+    "id": "A09",
+    "path": "/api/agent/devices",
+    "handler": "agentDevices",
+    "line": 487,
+    "methods": [
+      "GET"
+    ],
+    "inputs": [],
+    "outputs": [
+      "ok",
+      "devices",
+      "summary",
+      "message"
+    ]
+  },
+  {
+    "id": "A10",
+    "path": "/api/agent/topics",
+    "handler": "agentTopics",
+    "line": 497,
+    "methods": [
+      "GET"
+    ],
+    "inputs": [],
+    "outputs": [
+      "ok",
+      "topics",
+      "runtimeMode",
+      "recentLogs",
+      "message"
+    ]
+  },
+  {
+    "id": "A11",
+    "path": "/api/agent/logs",
+    "handler": "agentLogs",
+    "line": 508,
+    "methods": [
+      "GET"
+    ],
+    "inputs": [],
+    "outputs": [
+      "ok",
+      "logs",
+      "executionLogs",
+      "filters",
+      "message"
+    ]
+  },
+  {
+    "id": "A12",
+    "path": "/api/agent/simulate",
+    "handler": "agentSimulate",
+    "line": 522,
+    "methods": [
+      "POST"
+    ],
+    "inputs": [
+      "text（requestText 必填；simulate 有默认回退）"
+    ],
+    "outputs": []
+  },
+  {
+    "id": "A13",
+    "path": "/api/agent/health",
+    "handler": "agentHealth",
+    "line": 536,
+    "methods": [
+      "GET"
+    ],
+    "inputs": [],
+    "outputs": []
+  },
+  {
+    "id": "A14",
+    "path": "/api/agent/scenarios",
+    "handler": "agentScenarios",
+    "line": 541,
+    "methods": [
+      "GET"
+    ],
+    "inputs": [],
+    "outputs": [
+      "ok",
+      "scenarios",
+      "message"
+    ]
+  },
+  {
+    "id": "A15",
+    "path": "/api/agent/scenario",
+    "handler": "agentScenario",
+    "line": 550,
+    "methods": [
+      "GET"
+    ],
+    "inputs": [],
+    "outputs": [
+      "ok",
+      "scenario"
+    ]
+  },
+  {
+    "id": "A16",
+    "path": "/api/agent/scenario/plan",
+    "handler": "agentScenarioPlan",
+    "line": 559,
+    "methods": [
+      "POST"
+    ],
+    "inputs": [
+      "scenarioId"
+    ],
+    "outputs": [
+      "ok",
+      "missionId",
+      "scenario",
+      "platformPlan",
+      "structuredDsl",
+      "riskAssessment",
+      "ddsSimulation",
+      "fallbackStrategies"
+    ]
+  },
+  {
+    "id": "A17",
+    "path": "/api/agent/faults",
+    "handler": "agentFaults",
+    "line": 581,
+    "methods": [
+      "GET"
+    ],
+    "inputs": [],
+    "outputs": [
+      "ok",
+      "faults",
+      "deviceSummary"
+    ]
+  },
+  {
+    "id": "A18",
+    "path": "/api/agent/fault/inject",
+    "handler": "agentFaultInject",
+    "line": 590,
+    "methods": [
+      "POST"
+    ],
+    "inputs": [
+      "faultType",
+      "type",
+      "target",
+      "deviceId",
+      "reason"
+    ],
+    "outputs": [
+      "fault",
+      "faults",
+      "devices"
+    ]
+  },
+  {
+    "id": "A19",
+    "path": "/api/agent/fault/clear",
+    "handler": "agentFaultClear",
+    "line": 603,
+    "methods": [
+      "POST"
+    ],
+    "inputs": [],
+    "outputs": [
+      "faults",
+      "devices"
+    ]
+  },
+  {
+    "id": "A20",
+    "path": "/api/agent/topic-topology",
+    "handler": "agentTopicTopology",
+    "line": 611,
+    "methods": [
+      "GET"
+    ],
+    "inputs": [],
+    "outputs": [
+      "ok",
+      "topology"
+    ]
+  },
+  {
+    "id": "A21",
+    "path": "/api/agent/history",
+    "handler": "agentHistory",
+    "line": 619,
+    "methods": [
+      "GET"
+    ],
+    "inputs": [],
+    "outputs": [
+      "ok",
+      "history",
+      "stats"
+    ]
+  },
+  {
+    "id": "A22",
+    "path": "/api/agent/history/clear",
+    "handler": "agentHistoryClear",
+    "line": 629,
+    "methods": [
+      "POST"
+    ],
+    "inputs": [],
+    "outputs": []
+  },
+  {
+    "id": "A23",
+    "path": "/api/agent/dashboard",
+    "handler": "agentDashboard",
+    "line": 635,
+    "methods": [
+      "GET"
+    ],
+    "inputs": [],
+    "outputs": [
+      "ok",
+      "dashboard"
+    ]
+  },
+  {
+    "id": "A24",
+    "path": "/api/agent/report",
+    "handler": "agentReport",
+    "line": 643,
+    "methods": [
+      "GET",
+      "POST（missionId 分支限制）"
+    ],
+    "inputs": [
+      "missionId"
+    ],
+    "outputs": [
+      "ok",
+      "missionId",
+      "markdown"
+    ]
+  },
+  {
+    "id": "A25",
+    "path": "/api/simulation/scenarios",
+    "handler": "simulationScenarios",
+    "line": 660,
+    "methods": [
+      "GET"
+    ],
+    "inputs": [],
+    "outputs": [
+      "ok",
+      "scenarios",
+      "simulationBoundary"
+    ]
+  },
+  {
+    "id": "A26",
+    "path": "/api/simulation/start",
+    "handler": "simulationStart",
+    "line": 669,
+    "methods": [
+      "POST"
+    ],
+    "inputs": [
+      "scenarioId"
+    ],
+    "outputs": [
+      "ok",
+      "message"
+    ]
+  },
+  {
+    "id": "A27",
+    "path": "/api/simulation/tick",
+    "handler": "simulationTick",
+    "line": 679,
+    "methods": [
+      "POST"
+    ],
+    "inputs": [],
+    "outputs": [
+      "ok"
+    ]
+  },
+  {
+    "id": "A28",
+    "path": "/api/simulation/stop",
+    "handler": "simulationStop",
+    "line": 687,
+    "methods": [
+      "POST"
+    ],
+    "inputs": [],
+    "outputs": []
+  },
+  {
+    "id": "A29",
+    "path": "/api/simulation/state",
+    "handler": "simulationState",
+    "line": 692,
+    "methods": [
+      "GET"
+    ],
+    "inputs": [],
+    "outputs": []
+  },
+  {
+    "id": "A30",
+    "path": "/api/simulation/dds-events",
+    "handler": "simulationDdsEvents",
+    "line": 697,
+    "methods": [
+      "GET"
+    ],
+    "inputs": [],
+    "outputs": [
+      "ok",
+      "events"
+    ]
+  },
+  {
+    "id": "A31",
+    "path": "/api/runtime/profile",
+    "handler": "runtimeProfile",
+    "line": 705,
+    "methods": [
+      "GET"
+    ],
+    "inputs": [],
+    "outputs": [
+      "ok",
+      "runtimeMode",
+      "coreSystemWithoutFrontend",
+      "defaultStatusIntervalMs",
+      "defaultStatusRateHz",
+      "supportedIntervalsMs",
+      "communicationPattern",
+      "subscriptionSource",
+      "missionContractText",
+      "contractSemanticTopics",
+      "contractResolvedSubscriptions",
+      "defaultSubscriptionsWhenNoContract",
+      "agents",
+      "ros2Boundary"
+    ]
+  },
+  {
+    "id": "A32",
+    "path": "/api/runtime/topics",
+    "handler": "runtimeTopics",
+    "line": 736,
+    "methods": [
+      "GET"
+    ],
+    "inputs": [],
+    "outputs": [
+      "ok",
+      "idlFile",
+      "topics"
+    ]
+  },
+  {
+    "id": "A33",
+    "path": "/api/runtime/run",
+    "handler": "runtimeRun",
+    "line": 753,
+    "methods": [
+      "POST"
+    ],
+    "inputs": [
+      "intervalMs",
+      "ticks"
+    ],
+    "outputs": [
+      "ok",
+      "runtimeMode",
+      "intervalMs",
+      "rateHz",
+      "ticks",
+      "messageCount",
+      "history",
+      "agentStatuses",
+      "nativeProtocolFrames",
+      "conflictEvents",
+      "replanningRequests",
+      "policyEvaluations",
+      "finalDecision",
+      "runtimeBoundary"
+    ]
+  },
+  {
+    "id": "A34",
+    "path": "/api/runtime/ros2/profile",
+    "handler": "runtimeRos2Profile",
+    "line": 791,
+    "methods": [
+      "GET"
+    ],
+    "inputs": [],
+    "outputs": [
+      "ok",
+      "ros2Available",
+      "ros2Executable",
+      "fallbackMode",
+      "messageEncoding",
+      "topicBindings",
+      "installState"
+    ]
+  },
+  {
+    "id": "A35",
+    "path": "/api/runtime/ros2/bridge-plan",
+    "handler": "runtimeRos2BridgePlan",
+    "line": 805,
+    "methods": [
+      "POST"
+    ],
+    "inputs": [
+      "intervalMs",
+      "ticks"
+    ],
+    "outputs": [
+      "ok",
+      "sourceRuntimeMessageCount",
+      "finalDecision",
+      "note"
+    ]
+  },
+  {
+    "id": "A36",
+    "path": "/api/mission/action",
+    "handler": "missionAction",
+    "line": 842,
+    "methods": [
+      "POST"
+    ],
+    "inputs": [
+      "missionId",
+      "action"
+    ],
+    "outputs": []
+  },
+  {
+    "id": "A37",
+    "path": "/api/device/action",
+    "handler": "deviceAction",
+    "line": 855,
+    "methods": [
+      "POST"
+    ],
+    "inputs": [
+      "deviceId",
+      "action"
+    ],
+    "outputs": [
+      "device",
+      "summary"
+    ]
+  },
+  {
+    "id": "A38",
+    "path": "/api/topic/action",
+    "handler": "topicAction",
+    "line": 871,
+    "methods": [
+      "POST"
+    ],
+    "inputs": [
+      "topicName",
+      "action",
+      "payload"
+    ],
+    "outputs": []
+  },
+  {
+    "id": "A39",
+    "path": "/api/missions",
+    "handler": "listMissions",
+    "line": 881,
+    "methods": [
+      "GET"
+    ],
+    "inputs": [],
+    "outputs": []
+  },
+  {
+    "id": "A40",
+    "path": "/api/devices",
+    "handler": "listDevices",
+    "line": 886,
+    "methods": [
+      "GET"
+    ],
+    "inputs": [],
+    "outputs": []
+  }
+]

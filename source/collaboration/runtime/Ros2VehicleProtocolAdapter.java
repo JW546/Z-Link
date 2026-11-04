@@ -18,6 +18,7 @@ public class Ros2VehicleProtocolAdapter implements DeviceProtocolAdapter {
         frame.put("pose", pose(unifiedStatus));
         frame.put("speed_mps", unifiedStatus.get("speed"));
         frame.put("battery_percent", unifiedStatus.get("battery"));
+        frame.put("rate_hz", unifiedStatus.get("rateHz"));
         frame.put("route_id", unifiedStatus.get("route"));
         frame.put("qos", "BEST_EFFORT_SENSOR_STREAM");
         return frame;

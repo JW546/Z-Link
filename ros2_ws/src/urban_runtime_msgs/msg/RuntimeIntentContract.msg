@@ -4,6 +4,8 @@ string target_id
 uint64 timestamp_ms
 string mission_id
 string natural_language
+string task_type
+uint32 time_limit_minutes
 string dsl_contract
 string[] required_agents
 uint32 default_status_interval_ms

@@ -15,6 +15,7 @@ public class DjiDroneProtocolAdapter implements DeviceProtocolAdapter {
         frame.put("uavId", unifiedStatus.get("agentId"));
         frame.put("flightMode", "MISSION");
         frame.put("batteryPercent", unifiedStatus.get("battery"));
+        frame.put("speedMps", unifiedStatus.get("speed"));
         frame.put("position", vector(unifiedStatus.get("x"), unifiedStatus.get("y"), unifiedStatus.get("z")));
         frame.put("activeRoute", unifiedStatus.get("route"));
         frame.put("sampleRateHz", unifiedStatus.get("rateHz"));

@@ -29,6 +29,9 @@ public class LocalRuntimeCollaborationTest {
         require(protocolAgents.size() == 3, "three device protocol adapters publish native frames");
         require(hasTopic(result, LocalDDSBroker.TOPIC_REPLAN_REQUEST), "replanning request is published");
         require(hasTopic(result, LocalDDSBroker.TOPIC_POLICY_EVALUATION), "policy evaluation report is published");
+        require(hasContractField(result, "taskType"), "runtime intent contract carries structured taskType");
+        require(hasContractField(result, "timeLimitMinutes"), "runtime intent contract carries structured timeLimitMinutes");
+        require(hasContractField(result, "fiveW"), "runtime intent contract carries the 5W block");
 
         System.out.println("[PASS] Local runtime collaboration test passed.");
     }
@@ -46,6 +49,20 @@ public class LocalRuntimeCollaborationTest {
     private static boolean hasTopic(RuntimeScenarioResult result, String topic) {
         for (Map<String, Object> item : result.history) {
             if (topic.equals(item.get("topic"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static boolean hasContractField(RuntimeScenarioResult result, String field) {
+        for (Map<String, Object> item : result.history) {
+            if (!LocalDDSBroker.TOPIC_INTENT_CONTRACT.equals(item.get("topic"))) {
+                continue;
+            }
+            Object payload = item.get("payload");
+            if (payload instanceof Map && ((Map<String, Object>) payload).containsKey(field)) {
                 return true;
             }
         }

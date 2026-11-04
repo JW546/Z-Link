@@ -20,9 +20,11 @@ module urban {
   struct MissionCommand {
     Header header;
     TextString natural_language;
+    IdString task_type;       // BML What: structured action instead of only free text
     TextString destination;
     IdString urgency;          // LOW, MEDIUM, HIGH
     IdString preference;       // TIME_FIRST, SAFE_FIRST, BALANCED
+    unsigned long time_limit_minutes;   // BML When: explicit deadline
     sequence<TextString, 32> requested_capabilities;
     sequence<TextString, 32> publish_topics;
     sequence<TextString, 32> subscribe_topics;
@@ -135,6 +137,8 @@ module urban {
     Header header;
     IdString mission_id;
     TextString natural_language;
+    IdString task_type;       // BML What
+    unsigned long time_limit_minutes;   // BML When
     ContractString dsl_contract;
     sequence<IdString, 16> required_agents;
     unsigned long default_status_interval_ms;

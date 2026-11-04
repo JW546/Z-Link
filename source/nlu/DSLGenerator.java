@@ -437,7 +437,8 @@ public class DSLGenerator {
         appendCommandFlow(contract, "passengerIntent", "CABIN-CAR-CQ-001", "CAR-CQ-001|CAR-CQ-002|UAV-CQ-007|RSU-SCHOOL-009",
             "cabin/passenger/intent.dsl", "urban.MissionCommand", "PASSENGER_INTENT",
             "RELIABLE_KEEP_LAST_10", "trigger_device_self_subscription",
-            "natural_language", "destination", "urgency", "preference", "requested_capabilities", "publish_topics", "subscribe_topics");
+            "natural_language", "task_type", "time_limit_minutes", "destination", "urgency", "preference",
+            "requested_capabilities", "publish_topics", "subscribe_topics");
         appendCommandFlow(contract, "peerAdvice", "CAR-CQ-002", "CAR-CQ-001",
             "urban/vehicle/peer_advice.dsl", "urban.RouteAdvice", "PEER_ADVICE",
             "RELIABLE_KEEP_LAST_10", "provide_peer_route_suggestion",

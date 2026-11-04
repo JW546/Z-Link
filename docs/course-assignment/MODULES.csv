@@ -1,0 +1,7 @@
+﻿服务/模块编号,功能编号,模块名称,功能描述,涉及HTTP接口,内部接口/说明
+M01,F01,意图契约模块,自然语言与 DSL 契约,A06 /api/nlu/parse; A07 /api/agent/plan,职责映射；不是独立微服务；部分行为经门面/编排器间接调用
+M02,F02,通信与协议 Adapter,IDL / 发布订阅通信,A32 /api/runtime/topics; A35 /api/runtime/ros2/bridge-plan,职责映射；不是独立微服务；部分行为经门面/编排器间接调用
+M03,F03,设备 Agent 与世界模型,多设备建议与态势,A09 /api/agent/devices; A10 /api/agent/topics,职责映射；不是独立微服务；部分行为经门面/编排器间接调用
+M04,F04,决策与规划模块,冲突消解与动态重规划,A33 /api/runtime/run; A12 /api/agent/simulate,职责映射；不是独立微服务；部分行为经门面/编排器间接调用
+M05,F05,解释与观察模块,可解释路线与回放,A08 /api/agent/execute; A24 /api/agent/report,职责映射；不是独立微服务；部分行为经门面/编排器间接调用
+M06,F06,评估与策略模块,策略评估与优化,A05 /api/capability/action,职责映射；不是独立微服务；部分行为经门面/编排器间接调用

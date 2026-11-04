@@ -53,6 +53,9 @@ Assert-True (Has-Text $parse.intentSummary) "parsed intent exists"
 $plan = Invoke-Json POST "/agent/plan" @{ text = $MissionText }
 Assert-True (Has-Text $plan.missionId) "missionId exists"
 Assert-True ($null -ne $plan.structuredDsl) "DSL task contract exists"
+Assert-True (Has-Text $plan.structuredDsl.taskType) "DSL contract carries task_type (BML What)"
+Assert-True ($null -ne $plan.structuredDsl.timeLimitMinutes) "DSL contract carries time_limit_minutes (BML When)"
+Assert-True ($null -ne $plan.structuredDsl.fiveW) "DSL contract carries fiveW block"
 Assert-True (($plan.subscribeTopics.Count + $plan.publishTopics.Count) -gt 0 -or $plan.platformPlan.idlBindings.Count -gt 0) "at least one DDS topic mapping exists"
 
 $advice = @($plan.collaboration.deviceAdvice)

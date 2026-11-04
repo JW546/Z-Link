@@ -1,5 +1,7 @@
 package collaboration.runtime;
 
+import agent.MissionDslModel;
+
 import java.io.Closeable;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -9,7 +11,7 @@ import java.util.concurrent.TimeUnit;
 public class CoordinatorAgent implements Runnable, Closeable {
     public static final String MISSION_ID = "MSN-RUNTIME-LOCAL-DDS";
     public static final String MISSION_TEXT =
-        "无人机先侦察 A 区，自车接近目标点，peer car 协同避让；发生路线冲突时动态重规划。";
+        "无人机在5分钟内前出侦察A区，自车优先安全地把患者送往医院，peer car 协同避让，遇拥堵时动态重规划。";
 
     private final String host;
     private final int port;
@@ -67,10 +69,15 @@ public class CoordinatorAgent implements Runnable, Closeable {
     }
 
     private void publishIntentContract() {
+        MissionDslModel dsl = MissionDslModel.fromText(MISSION_TEXT, MISSION_ID);
         Map<String, Object> payload = new LinkedHashMap<String, Object>();
         payload.put("missionId", MISSION_ID);
         payload.put("naturalLanguage", MISSION_TEXT);
         payload.put("dslContract", "intent -> DSL task contract -> DDS topics -> multi-agent coordination");
+        // BML-style structured What / When, parsed from the same utterance instead of only free text.
+        payload.put("taskType", dsl.taskType);
+        payload.put("timeLimitMinutes", dsl.timeLimitMinutes);
+        payload.put("fiveW", dsl.fiveW());
         // Structured part of the contract: the semantic topics this task asks for, and the runtime
         // topics each role resolves to. Device agents build their subscriptions from these.
         payload.put("semanticTopics",

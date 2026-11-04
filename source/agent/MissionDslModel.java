@@ -115,12 +115,36 @@ public class MissionDslModel {
         map.put("fallbackPolicy", fallbackPolicy);
         map.put("missingInfoHints", missingInfoHints);
         map.put("riskFactors", riskFactors);
+        map.put("timeLimitMinutes", timeLimitMinutes);
+        map.put("safetyPreference", safetyPreference);
+        map.put("fiveW", fiveW());
         Map<String, Object> legacy = new LinkedHashMap<String, Object>();
         legacy.put("task", taskType);
         legacy.put("qos", qosRequirement);
         legacy.put("priority", priority);
         map.put("legacy", legacy);
         return map;
+    }
+
+    /**
+     * BML-style 5W view of the task: who, what, where, when, why.
+     * The DSL parses these from the utterance; this method makes that structure explicit
+     * instead of burying it in free text.
+     */
+    public Map<String, Object> fiveW() {
+        Map<String, Object> w = new LinkedHashMap<String, Object>();
+        w.put("who", devices);
+        w.put("what", taskType);
+        Map<String, Object> where = new LinkedHashMap<String, Object>();
+        where.put("from", source);
+        where.put("to", target);
+        w.put("where", where);
+        w.put("when", timeLimitMinutes);
+        Map<String, Object> why = new LinkedHashMap<String, Object>();
+        why.put("priority", priority);
+        why.put("safetyPreference", safetyPreference);
+        w.put("why", why);
+        return w;
     }
 
     public Map<String, Object> intentMap() {

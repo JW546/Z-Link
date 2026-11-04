@@ -1,0 +1,158 @@
+{
+  "mission": {
+    "missionId": "MSN-GOLDEN-001",
+    "naturalLanguage": "无人机 UAV-CQ-007 前出侦察 A 区，自车 CAR-CQ-001 前往医院，邻车 PEER-CAR-031 协同避让，遇拥堵时动态重规划，优先安全。",
+    "who": ["UAV-CQ-007", "UAV-AEP84-001", "CAR-CQ-001", "PEER-CAR-031"],
+    "what": "forward_recon_and_dynamic_reroute",
+    "where": "hospital",
+    "when": "within_5_minutes",
+    "why": "safety_first"
+  },
+  "devices": [
+    {
+      "agentId": "UAV-CQ-007",
+      "role": "UAV",
+      "protocol": "DJI-STYLE",
+      "unified": {
+        "agentId": "UAV-CQ-007",
+        "role": "UAV",
+        "protocol": "DJI-STYLE",
+        "timestamp": 1750000000000,
+        "route": "route_C_aerial_scout",
+        "x": 29.592,
+        "y": 106.568,
+        "z": 120.0,
+        "speed": 16.0,
+        "battery": 78.0,
+        "rateHz": 2.0,
+        "missionStatus": "EXECUTING"
+      },
+      "native": {
+        "protocol": "DJI-STYLE",
+        "frameType": "DJI_OSDK_TELEMETRY",
+        "uavId": "UAV-CQ-007",
+        "flightMode": "MISSION",
+        "batteryPercent": 78.0,
+        "speedMps": 16.0,
+        "position": { "x": 29.592, "y": 106.568, "z": 120.0 },
+        "activeRoute": "route_C_aerial_scout",
+        "sampleRateHz": 2.0
+      }
+    },
+    {
+      "agentId": "UAV-AEP84-001",
+      "role": "UAV",
+      "protocol": "AEP84-STANAG4586",
+      "unified": {
+        "agentId": "UAV-AEP84-001",
+        "role": "UAV",
+        "protocol": "AEP84-STANAG4586",
+        "timestamp": 1750000000000,
+        "route": "route_B_emergency_bypass",
+        "x": 29.594,
+        "y": 106.57,
+        "z": 120.0,
+        "speed": 12.0,
+        "battery": 65.0,
+        "rateHz": 2.0,
+        "missionStatus": "EXECUTING",
+        "messageType": "20",
+        "messageInstanceId": 7,
+        "streamId": 2,
+        "ackRequired": true,
+        "validTimeMs": 2000,
+        "latencyMs": 80,
+        "checksum": "0x9F31"
+      },
+      "native": {
+        "protocol": "AEP84-STANAG4586",
+        "messageType": "20",
+        "messageInstanceId": 7,
+        "streamId": 2,
+        "ackRequired": true,
+        "validTimeMs": 2000,
+        "latencyMs": 80,
+        "vehicleId": "UAV-AEP84-001",
+        "cucsId": "CUCS-CQ-001",
+        "vsmId": "VSM-UAV-001",
+        "vehicleType": "UAV",
+        "position": { "lat": 29.594, "lon": 106.57, "alt_m": 120.0 },
+        "speedMps": 12.0,
+        "batteryPercent": 65.0,
+        "publishRateHz": 2.0,
+        "missionStatus": "EXECUTING",
+        "activeRoute": "route_B_emergency_bypass",
+        "checksum": "0x9F31"
+      }
+    },
+    {
+      "agentId": "CAR-CQ-001",
+      "role": "EGO_CAR",
+      "protocol": "ROS2-DDS",
+      "unified": {
+        "agentId": "CAR-CQ-001",
+        "role": "EGO_CAR",
+        "protocol": "ROS2-DDS",
+        "timestamp": 1750000000000,
+        "route": "route_D_emergency_green_wave",
+        "x": 10.0,
+        "y": 6.0,
+        "z": 0.0,
+        "speed": 8.5,
+        "battery": 84.0,
+        "rateHz": 2.0,
+        "missionStatus": "EXECUTING"
+      },
+      "native": {
+        "protocol": "ROS2-DDS",
+        "topic": "/urban/vehicle/telemetry",
+        "idlType": "urban::VehicleTelemetry",
+        "node": "CAR-CQ-001",
+        "stamp": 1750000000000,
+        "pose": { "x": 10.0, "y": 6.0, "z": 0.0 },
+        "speed_mps": 8.5,
+        "battery_percent": 84.0,
+        "route_id": "route_D_emergency_green_wave",
+        "qos": "BEST_EFFORT_SENSOR_STREAM"
+      }
+    },
+    {
+      "agentId": "PEER-CAR-031",
+      "role": "PEER_CAR",
+      "protocol": "GENERIC-PRIVATE-JSON",
+      "unified": {
+        "agentId": "PEER-CAR-031",
+        "role": "PEER_CAR",
+        "protocol": "GENERIC-PRIVATE-JSON",
+        "timestamp": 1750000000000,
+        "route": "route_A_main_road",
+        "x": 12.0,
+        "y": 7.0,
+        "z": 0.0,
+        "speed": 8.0,
+        "battery": 90.0,
+        "rateHz": 2.0,
+        "missionStatus": "EXECUTING"
+      },
+      "native": {
+        "protocol": "GENERIC-PRIVATE-JSON",
+        "message": "peer_status_v1",
+        "device_id": "PEER-CAR-031",
+        "vendor_payload": {
+          "agentId": "PEER-CAR-031",
+          "role": "PEER_CAR",
+          "protocol": "GENERIC-PRIVATE-JSON",
+          "route": "route_A_main_road",
+          "x": 12.0,
+          "y": 7.0,
+          "z": 0.0,
+          "speed": 8.0,
+          "battery": 90.0,
+          "rateHz": 2.0,
+          "missionStatus": "EXECUTING"
+        },
+        "compatibility_note": "Mapped from private peer-car JSON into unified DDS status."
+      }
+    }
+  ]
+}

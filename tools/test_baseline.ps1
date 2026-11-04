@@ -159,6 +159,22 @@ Write-Host "[BASELINE] Run heterogeneous protocol adapter test"
 & $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.HeterogeneousProtocolAdapterTest
 if ($LASTEXITCODE -ne 0) { throw "Heterogeneous protocol adapter test failed." }
 
+Write-Host "[BASELINE] Compile golden instance round-trip test"
+& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\GoldenInstanceRoundTripTest.java")
+if ($LASTEXITCODE -ne 0) { throw "Golden instance round-trip test compile failed." }
+
+Write-Host "[BASELINE] Run golden instance round-trip test"
+& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.GoldenInstanceRoundTripTest
+if ($LASTEXITCODE -ne 0) { throw "Golden instance round-trip test failed." }
+
+Write-Host "[BASELINE] Compile BML 5W contract test"
+& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\BmlFiveWContractTest.java")
+if ($LASTEXITCODE -ne 0) { throw "BML 5W contract test compile failed." }
+
+Write-Host "[BASELINE] Run BML 5W contract test"
+& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.BmlFiveWContractTest
+if ($LASTEXITCODE -ne 0) { throw "BML 5W contract test failed." }
+
 Write-Host "[BASELINE] Compile AEP84/STANAG4586 protocol adapter test"
 & $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\Aep84ProtocolAdapterTest.java")
 if ($LASTEXITCODE -ne 0) { throw "AEP84 protocol adapter test compile failed." }
