@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { backend } from "../api/adapter";
-import { MissionMap } from "../components/MissionMap";
+import { MissionWalkthrough } from "../components/MissionWalkthrough";
+import { PolicyPage } from "./PolicyPage";
 import { localeMeta, starterTemplates, t } from "../lib/i18n";
 import { useAppStore } from "../store/useAppStore";
-import type { PlanResult } from "../types";
 
 type SpeechCtor = new () => SpeechRecognition;
 type SpeechErrorCode =
@@ -74,36 +74,12 @@ function StatusBadge({ tone = "neutral", children }: { tone?: "neutral" | "good"
   return <span className={`cockpitBadge ${tone}`}>{children}</span>;
 }
 
-function MetricCard({ label, value, note, tone = "neutral" }: { label: string; value: string | number; note?: string; tone?: "neutral" | "good" | "warn" | "danger" }) {
-  return (
-    <article className={`metricCard ${tone}`}>
-      <span>{label}</span>
-      <strong>{value}</strong>
-      {note ? <small>{note}</small> : null}
-    </article>
-  );
-}
-
 function JsonInspector({ value, title = "原始 JSON" }: { value: unknown; title?: string }) {
   return (
     <details className="jsonInspector">
       <summary>{title}</summary>
       <pre>{JSON.stringify(value ?? {}, null, 2)}</pre>
     </details>
-  );
-}
-
-function WorkflowStepper({ replanning }: { replanning: boolean }) {
-  const steps = ["乘客意图", "DSL 任务契约", "DDS 发布订阅", "Agent 规划与协同建议", "冲突消解", "最终决策", replanning ? "重规划/评估" : "策略评估"];
-  return (
-    <section className="workflowStepper" aria-label="任务闭环 Timeline">
-      {steps.map((step, index) => (
-        <article key={step}>
-          <span>{String(index + 1).padStart(2, "0")}</span>
-          <strong>{step}</strong>
-        </article>
-      ))}
-    </section>
   );
 }
 
@@ -157,10 +133,11 @@ function MissionInputPanel({
           <option key={template} value={template}>{template}</option>
         ))}
       </select>
-      <textarea className="missionInput cockpitInput" value={inputText} onChange={(event) => setInputText(event.target.value)} />
+      <label className="fieldLabel" htmlFor="mission-intent">任务意图</label>
+      <textarea id="mission-intent" className="missionInput cockpitInput" value={inputText} onChange={(event) => setInputText(event.target.value)} />
       <div className="commandBar">
-        <button onClick={onAnalyze} disabled={loading}>{loading ? "生成中" : "生成协同闭环"}</button>
-        <button className="ghostButton" onClick={onExecute} disabled={executing || !hasPlan}>{executing ? "协同中" : "启动协同"}</button>
+        <button onClick={onAnalyze} disabled={loading || !inputText.trim()}>{loading ? "生成中" : "生成协同方案"}</button>
+        <button className="ghostButton" onClick={onExecute} disabled={executing || loading || !hasPlan}>{executing ? "回放中" : "执行仿真回放"}</button>
         <button className={voiceState === "listening" ? "ghostButton active" : "ghostButton"} onClick={onVoice}>语音</button>
         <span className="supportText">{voiceMessage}</span>
       </div>
@@ -176,224 +153,6 @@ function ScenarioCard({ scenario, onRun }: { scenario: DashboardMap; onRun: (sce
       <small>{asText(scenario.expectedDecisionPrinciple)}</small>
       <button className="ghostButton" onClick={() => onRun(scenario)}>载入</button>
     </article>
-  );
-}
-
-function RouteSummaryCard({ trace, finalDecision, conflictResolution }: { trace: DashboardMap; finalDecision: DashboardMap; conflictResolution: DashboardMap }) {
-  const accepted = asMap(conflictResolution.acceptedSuggestion);
-  return (
-    <article className="routeSummaryCard">
-      <span className="eyebrow">Final Decision</span>
-      <h2>{asText(trace.finalRoute ?? finalDecision.route, "等待路线")}</h2>
-      <p>{asText(trace.routeSelectionReason ?? finalDecision.reason, "生成方案后显示决策解释。")}</p>
-      <div className="routeEvidenceStrip">
-        <span>risk {asText(accepted.riskScore ?? finalDecision.riskScore)}</span>
-        <span>confidence {asText(accepted.confidence ?? finalDecision.confidence)}</span>
-        <span>source {asText(accepted.sourceId)}</span>
-      </div>
-    </article>
-  );
-}
-
-function AgentSuggestionCard({ title, items }: { title: string; items: DashboardMap[] }) {
-  return (
-    <section className="agentSuggestionGroup">
-      <h4>{title}</h4>
-      {items.length ? items.slice(0, 3).map((item, index) => (
-        <article key={`${title}-${asText(item.nodeId)}-${index}`} className="agentSuggestionCard">
-          <div>
-            <strong>{asText(item.nodeId)}</strong>
-            <StatusBadge tone={asNumber(item.riskScore, 0.4) > 0.55 ? "danger" : "good"}>risk {asText(item.riskScore)}</StatusBadge>
-          </div>
-          <span>{asText(item.route)}</span>
-          <p>{short(item.advice, 110)}</p>
-          <small>{asText(item.topic)} · confidence {asText(item.confidence)} · {asText(item.latencyMs)}ms</small>
-        </article>
-      )) : <div className="emptyPanel">暂无该类 Agent 建议。</div>}
-    </section>
-  );
-}
-
-function DDSMessageTimeline({ items, compact = false }: { items: DashboardMap[]; compact?: boolean }) {
-  return (
-    <div className={compact ? "ddsMiniTimeline" : "ddsMessageTimeline"}>
-      {items.slice(0, compact ? 4 : 10).map((item, index) => {
-        const payload = asMap(item.payload);
-        return (
-          <article key={`${asText(item.topic)}-${index}`}>
-            <span>{asText(item.sourceId ?? item.actor ?? `DDS-${index + 1}`)}</span>
-            <strong>{asText(item.topic ?? item.phase)}</strong>
-            <p>{short(payload.explanation ?? item.message ?? item.reason ?? payload.route, compact ? 70 : 140)}</p>
-            <small>confidence {asText(item.confidence)} · freshness {asText(item.freshness)} · delay {asText(payload.ddsDelayMs ?? item.latencyMs)}ms</small>
-          </article>
-        );
-      })}
-    </div>
-  );
-}
-
-function ConflictResolutionPanel({ detection, resolution, rejected }: { detection: DashboardMap; resolution: DashboardMap; rejected: DashboardMap[] }) {
-  const accepted = asMap(resolution.acceptedSuggestion);
-  return (
-    <section id="conflict" className="conflictPanel">
-      <div className="panelHeader">
-        <div>
-          <span className="eyebrow">Conflict Resolver</span>
-          <h3>冲突检测与消解</h3>
-        </div>
-        <StatusBadge tone={detection.hasConflict ? "warn" : "good"}>{detection.hasConflict ? "CONFLICT" : "CLEAR"}</StatusBadge>
-      </div>
-      <div className="conflictGrid">
-        <article>
-          <small>冲突类型</small>
-          <strong>{asText(detection.conflictType ?? resolution.conflictType)}</strong>
-          <p>{asText(resolution.decisionReason)}</p>
-        </article>
-        <article>
-          <small>采纳建议</small>
-          <strong>{asText(accepted.route)}</strong>
-          <p>{asText(accepted.reason)}</p>
-        </article>
-        <article>
-          <small>拒绝/降权</small>
-          <strong>{rejected.length}</strong>
-          <p>{rejected.map((item) => `${asText(item.route)}: ${asText(item.rejectionReason ?? item.reason)}`).join("；") || "无"}</p>
-        </article>
-      </div>
-    </section>
-  );
-}
-
-function PlannerComparisonPanel({ algorithms }: { algorithms: DashboardMap[] }) {
-  return (
-    <section className="comparisonPanel">
-      <h3>路线规划对比</h3>
-      <div className="plannerRows">
-        {algorithms.map((item) => (
-          <article key={asText(item.algorithm)} className={item.baseline ? "baseline" : "selected"}>
-            <strong>{asText(item.algorithm)}</strong>
-            <span>{asText(item.routeId)}</span>
-            <div>
-              <small>time {asText(item.averageTravelTime)}</small>
-              <small>risk {asText(item.averageSafetyRisk)}</small>
-              <small>score {asText(item.score)}</small>
-            </div>
-            <p>{short(item.explanation, 130)}</p>
-          </article>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function PolicyComparisonPanel({ policies, whyBest }: { policies: DashboardMap[]; whyBest?: unknown }) {
-  return (
-    <section id="policy" className="comparisonPanel">
-      <h3>AgentPolicy 评估</h3>
-      <div className="policyRows">
-        {policies.map((item) => {
-          const metrics = asMap(item.metrics);
-          return (
-            <article key={asText(item.policyName)}>
-              <strong>{asText(item.policyName)}</strong>
-              <span>reward {asText(metrics.averageReward)} · risk {asText(metrics.averageSafetyRisk)}</span>
-              <small>conflict {asText(metrics.conflictResolutionAccuracy)} · replan {asText(metrics.replanningCount)}</small>
-            </article>
-          );
-        })}
-      </div>
-      <p className="dashboardNote">{asText(whyBest)}</p>
-    </section>
-  );
-}
-
-function EvaluationMetricsPanel({ items }: { items: DashboardMap[] }) {
-  return (
-    <section className="evaluationPanel">
-      <h3>实验指标</h3>
-      <div className="metricBars">
-        {items.slice(0, 8).map((item, index) => {
-          const value = Math.max(0, Math.min(100, asNumber(item.value, 0)));
-          return (
-            <article key={`${asText(item.label)}-${index}`} className="metricBarRow">
-              <div>
-                <strong>{asText(item.label)}</strong>
-                <small>{asText(item.note)}</small>
-              </div>
-              <div className="metricTrack"><span style={{ width: `${value}%` }} /></div>
-              <b>{value.toFixed(value % 1 === 0 ? 0 : 1)}</b>
-            </article>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
-function DetailsTabs({
-  active,
-  setActive,
-  debugMode,
-  sections
-}: {
-  active: string;
-  setActive: (value: string) => void;
-  debugMode: boolean;
-  sections: Record<string, { label: string; content: JSX.Element }>;
-}) {
-  const visibleKeys = Object.keys(sections).filter((key) => debugMode || !["json", "logs"].includes(key));
-  return (
-    <section className="detailsTabs cardPanel">
-      <div className="tabBar">
-        {visibleKeys.map((key) => (
-          <button key={key} className={active === key ? "ghostButton active" : "ghostButton"} onClick={() => setActive(key)}>
-            {sections[key].label}
-          </button>
-        ))}
-      </div>
-      <div className="tabSurface">{sections[visibleKeys.includes(active) ? active : visibleKeys[0]]?.content}</div>
-    </section>
-  );
-}
-
-function DashboardOverview({
-  planResult,
-  dashboard,
-  trace,
-  ddsTimeline,
-  finalDecision,
-  conflictResolution,
-  onlineDevices
-}: {
-  planResult: PlanResult | null;
-  dashboard: DashboardMap;
-  trace: DashboardMap;
-  ddsTimeline: DashboardMap[];
-  finalDecision: DashboardMap;
-  conflictResolution: DashboardMap;
-  onlineDevices: number;
-}) {
-  const accepted = asMap(conflictResolution.acceptedSuggestion);
-  const risk = asNumber(accepted.riskScore ?? finalDecision.riskScore, 0);
-  const riskTone = risk > 0.55 ? "danger" : risk > 0.32 ? "warn" : "good";
-  return (
-    <section id="overview" className="cockpitHero cardPanel">
-      <div className="cockpitHeroMain">
-        <span className="eyebrow">Autonomous Collaboration Command Deck</span>
-        <h1>无人设备自治协同指挥驾驶舱</h1>
-        <p>{asText(trace.routeSelectionReason ?? finalDecision.reason, "输入任务后，系统将展示从自然语言意图到可解释路线决策的完整闭环。")}</p>
-      </div>
-      <div className="cockpitMetricGrid">
-        <MetricCard label="当前任务" value={planResult?.missionId ?? "待生成"} note={asText(planResult?.structuredDsl?.taskType ?? planResult?.platformPlan?.intent?.taskType, "自然语言意图驱动")} />
-        <MetricCard label="最终路线" value={asText(trace.finalRoute ?? finalDecision.route, "待决策")} note="基于风险/置信度/新鲜度" tone="good" />
-        <MetricCard label="风险等级" value={risk ? percent(risk) : "-"} note={risk ? "安全硬约束参与决策" : "等待评估"} tone={riskTone} />
-        <MetricCard label="协同置信度" value={percent(accepted.confidence ?? finalDecision.confidence)} note={asText(accepted.sourceId, "多 Agent 融合")} />
-        <MetricCard label="在线设备数" value={onlineDevices || asText(dashboard.onlineDevices, "-")} note="Vehicle / UAV / RSU / Peer" />
-        <MetricCard label="DDS 消息数" value={ddsTimeline.length || asText(dashboard.recentLogCount, "-")} note="发布订阅时间线" />
-        <MetricCard label="重规划" value={asText(trace.replanningTriggered ?? conflictResolution.whetherReplanningTriggered, "false")} tone={(trace.replanningTriggered ?? conflictResolution.whetherReplanningTriggered) ? "warn" : "good"} />
-        <MetricCard label="当前状态" value={planResult ? "闭环就绪" : "等待输入"} note={asText(planResult?.platformPlan?.executionStatus?.state, "simulation-ready")} />
-      </div>
-    </section>
   );
 }
 
@@ -825,24 +584,18 @@ function RuntimeCollaborationPanel({
   );
 }
 
-export function WorkbenchPage() {
+export function WorkbenchPage({ view = "task" }: { view?: "task" | "experiments" }) {
   const inputText = useAppStore((state) => state.inputText);
-  const parseResult = useAppStore((state) => state.parseResult);
   const planResult = useAppStore((state) => state.planResult);
   const loading = useAppStore((state) => state.loading);
   const executing = useAppStore((state) => state.executing);
-  const devices = useAppStore((state) => state.devices);
   const preferences = useAppStore((state) => state.preferences);
-  const debugMode = useAppStore((state) => state.debugMode);
-  const demoMode = useAppStore((state) => state.demoMode);
-  const streamLogs = useAppStore((state) => state.streamLogs);
   const setInputText = useAppStore((state) => state.setInputText);
   const analyzeAndPlan = useAppStore((state) => state.analyzeAndPlan);
   const executePlan = useAppStore((state) => state.executePlan);
   const pauseMission = useAppStore((state) => state.pauseMission);
   const resumeMission = useAppStore((state) => state.resumeMission);
   const stopMission = useAppStore((state) => state.stopMission);
-  const topicAction = useAppStore((state) => state.topicAction);
 
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const [voiceState, setVoiceState] = useState<"idle" | "listening" | "unsupported">("idle");
@@ -858,11 +611,12 @@ export function WorkbenchPage() {
   const [runtimeTopics, setRuntimeTopics] = useState<DashboardMap[]>([]);
   const [runtimeResult, setRuntimeResult] = useState<DashboardMap>({});
   const [runtimeRunning, setRuntimeRunning] = useState(false);
-  const [dashboard, setDashboard] = useState<DashboardMap>({});
-  const [activeTab, setActiveTab] = useState("dsl");
   const [faultType, setFaultType] = useState("DEVICE_OFFLINE");
   const [faultTarget, setFaultTarget] = useState("UAV-CQ-007");
   const [reportMarkdown, setReportMarkdown] = useState("");
+  const [experimentError, setExperimentError] = useState("");
+  const lastAction = useAppStore(state => state.lastAction);
+  const runAction = (action: () => Promise<unknown>) => { setExperimentError(""); void action().catch(error => setExperimentError(error instanceof Error ? error.message : String(error))); };
 
   const locale = preferences.locale;
   const speechLang = localeMeta[locale].speechLang;
@@ -870,6 +624,7 @@ export function WorkbenchPage() {
   useEffect(() => () => recognitionRef.current?.stop(), []);
 
   useEffect(() => {
+    if (view !== "experiments") return;
     backend.listScenarios().then((data) => setScenarios(data.scenarios ?? [])).catch(() => setScenarios([]));
     backend.listSimulationScenarios().then((data) => {
       const items = data.scenarios ?? [];
@@ -884,35 +639,7 @@ export function WorkbenchPage() {
     }).catch(() => setSimulationState({}));
     backend.runtimeProfile().then((data) => setRuntimeProfile(data)).catch(() => setRuntimeProfile({}));
     backend.runtimeTopics().then((data) => setRuntimeTopics(data.topics ?? [])).catch(() => setRuntimeTopics([]));
-    backend.dashboard().then((data) => setDashboard(data.dashboard ?? {})).catch(() => setDashboard({}));
-  }, [planResult?.missionId, selectedSimulationScenario]);
-
-  const trace = asMap(planResult?.dashboardTrace);
-  const collaboration = planResult?.collaboration;
-  const platformPlan = planResult?.platformPlan;
-  const finalDecision = asMap(collaboration?.finalDecision);
-  const conflictDetection = asMap(trace.conflictDetection);
-  const conflictResolution = asMap(trace.conflictResolution);
-  const plannerComparison = asMap(trace.plannerComparison);
-  const policyComparison = asMap(trace.policyComparison);
-  const optimization = asMap(trace.policyOptimization);
-  const optimizationBefore = asMap(asMap(optimization.before).metrics);
-  const optimizationAfter = asMap(asMap(optimization.after).metrics);
-  const dslContract = trace.dslTaskContract ?? planResult?.structuredDsl ?? platformPlan?.structuredDsl ?? {};
-  const idlMappings = asList(trace.idlDdsTopicMappings).length ? asList(trace.idlDdsTopicMappings) : asList(collaboration?.idlMappings);
-  const ddsTimeline = asList(trace.ddsTimeline).length ? asList(trace.ddsTimeline) : asList(planResult?.ddsSimulation);
-  const allAdvice = asList(trace.allAgentSuggestions).length ? asList(trace.allAgentSuggestions) : asList(collaboration?.deviceAdvice);
-  const agentSuggestions = asMap(trace.agentSuggestions);
-  const vehicleAdvice = asList(agentSuggestions.vehicle).length ? asList(agentSuggestions.vehicle) : allAdvice.filter((item) => asText(item.nodeId).includes("CAR"));
-  const droneAdvice = asList(agentSuggestions.drone).length ? asList(agentSuggestions.drone) : allAdvice.filter((item) => asText(item.nodeId).includes("UAV"));
-  const roadsideAdvice = asList(agentSuggestions.roadside).length ? asList(agentSuggestions.roadside) : allAdvice.filter((item) => asText(item.nodeId).includes("RSU"));
-  const neighborAdvice = asList(agentSuggestions.neighborVehicle).length ? asList(agentSuggestions.neighborVehicle) : allAdvice.filter((item) => asText(item.role).includes("邻"));
-  const rejectedRoutes = asList(trace.rejectedRoutes).length ? asList(trace.rejectedRoutes) : asList(conflictResolution.rejectedSuggestions);
-  const charts = asList(trace.experimentMetricCharts);
-  const replanningTimeline = asList(trace.replanningTimeline);
-  const onlineDevices = devices.filter((device) => device.online).length;
-
-  const parsedIntent = useMemo(() => parseResult ?? asMap(trace.parsedIntent), [parseResult, trace.parsedIntent]);
+  }, [view, planResult?.missionId, selectedSimulationScenario]);
 
   const startVoiceInput = async () => {
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1006,90 +733,9 @@ export function WorkbenchPage() {
     }
   };
 
-  const detailsSections = {
-    dsl: {
-      label: "DSL 详情",
-      content: (
-        <div className="detailGridPanel">
-          {Object.entries(asMap(dslContract)).slice(0, 14).map(([key, value]) => (
-            <article key={key}><span>{key}</span><strong>{asText(value)}</strong></article>
-          ))}
-        </div>
-      )
-    },
-    dds: {
-      label: "DDS Topic",
-      content: (
-        <div className="mappingList">
-          {idlMappings.map((item, index) => (
-            <article key={`${asText(item.topic)}-${index}`} className="mappingRow">
-              <span>{asText(item.topic)}</span>
-              <strong>{asText(item.idlModule)}.{asText(item.idlType)}</strong>
-              <small>{asText(item.qos)}</small>
-            </article>
-          ))}
-          {debugMode ? <DDSMessageTimeline items={ddsTimeline} /> : null}
-        </div>
-      )
-    },
-    agents: {
-      label: "Agent 消息",
-      content: <div className="agentGrid"><AgentSuggestionCard title="无人车" items={vehicleAdvice} /><AgentSuggestionCard title="无人机" items={droneAdvice} /><AgentSuggestionCard title="路侧节点" items={roadsideAdvice} /><AgentSuggestionCard title="邻车" items={neighborAdvice} /></div>
-    },
-    conflict: {
-      label: "冲突消解",
-      content: <ConflictResolutionPanel detection={conflictDetection} resolution={conflictResolution} rejected={rejectedRoutes} />
-    },
-    planner: {
-      label: "Planner 对比",
-      content: <PlannerComparisonPanel algorithms={asList(plannerComparison.algorithms)} />
-    },
-    policy: {
-      label: "Policy 对比",
-      content: (
-        <div className="policyDetailStack">
-          <PolicyComparisonPanel policies={asList(policyComparison.policyResults)} whyBest={policyComparison.whyBestPolicy} />
-          <div className="optimizationGrid">
-            <article><small>优化前</small><strong>reward {asText(optimizationBefore.averageReward)}</strong><span>risk {asText(optimizationBefore.averageSafetyRisk)}</span></article>
-            <article><small>优化后</small><strong>reward {asText(optimizationAfter.averageReward)}</strong><span>risk {asText(optimizationAfter.averageSafetyRisk)}</span></article>
-            <article><small>训练状态</small><strong>heuristic</strong><span>{asText(trace.trainingStatus, "no RL training")}</span></article>
-          </div>
-        </div>
-      )
-    },
-    metrics: {
-      label: "指标",
-      content: <EvaluationMetricsPanel items={charts} />
-    },
-    json: {
-      label: "原始 JSON",
-      content: <JsonInspector value={{ parseResult: parsedIntent, planResult }} title="完整接口响应" />
-    },
-    logs: {
-      label: "日志",
-      content: (
-        <div id="logs" className="debugLogPanel">
-          {streamLogs.length ? streamLogs.slice(-120).map((line, index) => <div key={`${line}-${index}`}>{line}</div>) : "暂无日志"}
-        </div>
-      )
-    }
-  };
-
-  return (
-    <div className={debugMode ? "cockpitPage debugOn" : "cockpitPage"}>
-      <DashboardOverview
-        planResult={planResult}
-        dashboard={dashboard}
-        trace={trace}
-        ddsTimeline={ddsTimeline}
-        finalDecision={finalDecision}
-        conflictResolution={conflictResolution}
-        onlineDevices={onlineDevices}
-      />
-
-      <WorkflowStepper replanning={Boolean(trace.replanningTriggered ?? conflictResolution.whetherReplanningTriggered)} />
-
-      <section className="missionDeck">
+  if (view === "task") return (
+    <div className="stackPage courseWorkbench">
+      <header className="coursePageHeading"><span className="eyebrow">Z-LINK / MISSION WORKSPACE</span><h1>协同任务</h1><p>一句意图，从任务契约到有据可查的路线决策。</p></header>
         <MissionInputPanel
           inputText={inputText}
           setInputText={setInputText}
@@ -1104,35 +750,18 @@ export function WorkbenchPage() {
           executing={executing}
           hasPlan={Boolean(planResult)}
         />
-        {!demoMode ? (
-          <section className="scenarioRail cardPanel">
-            <div className="panelHeader"><h3>Scenario Library</h3><StatusBadge>{String(scenarios.length)}</StatusBadge></div>
-            <div className="scenarioGrid">{scenarios.slice(0, 6).map((scenario) => <ScenarioCard key={asText(scenario.scenarioId)} scenario={scenario} onRun={runScenario} />)}</div>
-          </section>
-        ) : null}
-      </section>
 
-      <section className="mainWorkspace">
-        <div className="mapPanel cardPanel">
-          <div className="panelHeader">
-            <div><span className="eyebrow">Map / Route</span><h3>路线态势与候选路线</h3></div>
-            <StatusBadge tone="good">{asText(planResult?.ddsRuntimeMode ?? platformPlan?.ddsRuntimeMode, "SIMULATED_DDS")}</StatusBadge>
-          </div>
-          <MissionMap overlay={planResult?.mapOverlay} />
-          <PlannerComparisonPanel algorithms={asList(plannerComparison.algorithms)} />
-        </div>
-
-        <aside className="decisionPanel cardPanel">
-          <RouteSummaryCard trace={trace} finalDecision={finalDecision} conflictResolution={conflictResolution} />
-          <div className="riskCallout">
-            <strong>风险提示</strong>
-            <p>{rejectedRoutes.length ? rejectedRoutes.map((item) => `${asText(item.route)} 被降权：${asText(item.rejectionReason ?? item.reason)}`).join("；") : asText(platformPlan?.riskWarnings, "暂无高风险路线。")}</p>
-          </div>
-          <AgentSuggestionCard title="Agent 建议摘要" items={[...vehicleAdvice, ...droneAdvice, ...roadsideAdvice, ...neighborAdvice]} />
-          <DDSMessageTimeline items={ddsTimeline} compact />
-        </aside>
-      </section>
-
+      <p className="taskFeedback" role="status">{lastAction || "输入任务后生成方案；下方六步对应作业图的核心链路。"}</p>
+      <MissionWalkthrough />
+      <details className="cardPanel technicalDetails"><summary>任务产物与执行记录</summary><p>执行状态：{asText(planResult?.executionStatus, "尚未执行")}</p><pre>{JSON.stringify({ executionTimeline: planResult?.executionTimeline, compileStatus: planResult?.compileStatus, dslFilePath: planResult?.dslFilePath, javaCode: planResult?.javaCode }, null, 2)}</pre><JsonInspector value={planResult} title="完整接口响应（调试）" /></details>
+    </div>
+  );
+  return <div className="stackPage courseExperiments">
+    <header className="coursePageHeading"><span className="eyebrow">F06 · M06 / EXPERIMENTS</span><h1>实验与评估</h1><p>对照 baseline、观察故障后的重规划，再检查策略优化结果。实验结果按当前后端响应展示。</p></header>
+    {experimentError && <p role="alert" className="sourceNote">实验失败：{experimentError}</p>}
+    <PolicyPage />
+    <details className="cardPanel technicalDetails"><summary>场景库：载入场景并生成方案</summary><div className="scenarioGrid">{scenarios.map(scenario => <ScenarioCard key={asText(scenario.scenarioId)} scenario={scenario} onRun={s => runAction(() => runScenario(s))} />)}</div>{!scenarios.length && <p>未获取到场景库。</p>}</details>
+    <details className="cardPanel technicalDetails"><summary>动态实验：虚拟交通与本地 TCP 协同</summary><p className="sourceNote">虚拟交通与本地 runtime 是独立实验；runtime 使用内置任务，不是上方用户任务的实际设备执行。固定演示评估值不作为实测结论。</p>
       <VirtualTrafficSimulationPanel
         scenarios={simulationScenarios}
         state={simulationState}
@@ -1140,9 +769,9 @@ export function WorkbenchPage() {
         ddsEvents={simulationDdsEvents}
         selectedScenario={selectedSimulationScenario}
         setSelectedScenario={setSelectedSimulationScenario}
-        onStart={() => void startSimulation()}
-        onTick={() => void tickSimulation()}
-        onStop={() => void stopSimulation()}
+        onStart={() => runAction(startSimulation)}
+        onTick={() => runAction(tickSimulation)}
+        onStop={() => runAction(stopSimulation)}
       />
 
       <RuntimeCollaborationPanel
@@ -1150,48 +779,16 @@ export function WorkbenchPage() {
         topics={runtimeTopics}
         result={runtimeResult}
         running={runtimeRunning}
-        onRun={() => void runBackendRuntime()}
+        onRun={() => runAction(runBackendRuntime)}
       />
 
-      <DetailsTabs active={activeTab} setActive={setActiveTab} debugMode={debugMode} sections={detailsSections} />
-
-      {debugMode ? (
-        <section className="debugToolbox cardPanel">
-          <div className="panelHeader">
-            <div><span className="eyebrow">Debug Mode</span><h3>调试工具与底层产物</h3></div>
-            <StatusBadge tone="warn">DEBUG</StatusBadge>
-          </div>
-          <div className="debugToolGrid">
-            <article>
-              <h4>故障注入</h4>
-              <select value={faultType} onChange={(event) => setFaultType(event.target.value)}>
-                {["DEVICE_OFFLINE", "LOW_BATTERY", "LINK_DEGRADED", "DDS_PUBLISH_FAILED", "HIGH_CONGESTION", "ROUTE_BLOCKED", "SENSOR_UNAVAILABLE"].map((type) => <option key={type} value={type}>{type}</option>)}
-              </select>
-              <input value={faultTarget} onChange={(event) => setFaultTarget(event.target.value)} />
-              <button onClick={() => void injectFault()}>注入并重算</button>
-            </article>
-            <article>
-              <h4>任务控制</h4>
-              <button className="ghostButton" onClick={pauseMission} disabled={!planResult}>暂停</button>
-              <button className="ghostButton" onClick={resumeMission} disabled={!planResult}>继续</button>
-              <button className="dangerButton" onClick={stopMission} disabled={!planResult}>停止</button>
-            </article>
-            <article>
-              <h4>报告 / 产物</h4>
-              <button onClick={() => void generateReport()} disabled={!planResult}>生成报告</button>
-              <button className="ghostButton" onClick={() => void navigator.clipboard?.writeText(reportMarkdown)}>复制报告</button>
-              {reportMarkdown ? <pre>{reportMarkdown}</pre> : null}
-            </article>
-            <article>
-              <h4>Topic 快测</h4>
-              {(planResult?.publishTopics ?? []).slice(0, 4).map((topic) => (
-                <button key={topic.name} className="ghostButton" onClick={() => void topicAction(topic.name, "publish", "MISSION_EVENT:READY")}>{topic.name}</button>
-              ))}
-            </article>
-          </div>
-          <JsonInspector value={{ dslPreview: planResult?.dslPreview, javaCode: planResult?.javaCode, platformPlan }} title="生成产物与平台计划" />
-        </section>
-      ) : null}
-    </div>
-  );
+    </details>
+    <details className="cardPanel technicalDetails"><summary>故障注入、任务控制与报告</summary>
+      <div className="debugToolGrid">
+        <article><h3>故障注入与重算</h3><label className="fieldLabel">故障类型<select value={faultType} onChange={event => setFaultType(event.target.value)}>{["DEVICE_OFFLINE", "LOW_BATTERY", "LINK_DEGRADED", "DDS_PUBLISH_FAILED", "HIGH_CONGESTION", "ROUTE_BLOCKED", "SENSOR_UNAVAILABLE"].map(type => <option key={type}>{type}</option>)}</select></label><label className="fieldLabel">目标设备<input value={faultTarget} onChange={event => setFaultTarget(event.target.value)}/></label><button disabled={loading} onClick={() => runAction(injectFault)}>注入并重算</button><button className="ghostButton" disabled={loading} onClick={() => runAction(async () => { await backend.clearFaults(); await analyzeAndPlan(); })}>清除故障并重算</button></article>
+        <article><h3>任务控制</h3><p>控制当前任务的执行仿真。</p><div className="commandBar"><button className="ghostButton" onClick={pauseMission} disabled={!planResult}>暂停</button><button className="ghostButton" onClick={resumeMission} disabled={!planResult}>继续</button><button className="dangerButton" onClick={stopMission} disabled={!planResult}>停止</button></div></article>
+        <article><h3>任务报告</h3><button disabled={!planResult} onClick={() => runAction(generateReport)}>生成报告</button>{reportMarkdown && <><button className="ghostButton" onClick={() => runAction(async () => { await navigator.clipboard.writeText(reportMarkdown); })}>复制报告</button><pre>{reportMarkdown}</pre></>}</article>
+      </div>
+    </details>
+  </div>;
 }

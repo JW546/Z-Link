@@ -187,6 +187,8 @@ export interface MapOverlay {
 }
 
 export interface PlanResult {
+  responseSource?: HealthMode;
+  originalInput?: string;
   missionId: string;
   planNarrative: string;
   agentNarrative: string;

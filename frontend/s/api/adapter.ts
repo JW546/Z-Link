@@ -674,10 +674,10 @@ export const backend = {
 
   async generatePlan(text: string): Promise<PlanResult> {
     return withFallback(
-      async () => (await api.post("/agent/plan", { text })).data,
+      async () => ({ ...(await api.post("/agent/plan", { text })).data, originalInput: text, responseSource: "remote" as const }),
       async () => {
         await sleep(420);
-        return localizePlanResult(mockPlan(text), text);
+        return { ...localizePlanResult(mockPlan(text), text), originalInput: text, responseSource: useMock ? "mock-forced" as const : "mock-fallback" as const };
       }
     );
   },

@@ -1,41 +1,16 @@
 import { useAppStore } from "../store/useAppStore";
 import { asList, asMap, asText, type PageMap } from "./pageData";
 
-const fallbackPolicies: PageMap[] = [
-  {
-    algorithm: "Dijkstra",
-    routeId: "baseline-shortest-path",
-    role: "baseline",
-    explanation: "只作为最短路径基线，不承担最终智能决策。"
-  },
-  {
-    algorithm: "Greedy",
-    routeId: "baseline-local-choice",
-    role: "baseline",
-    explanation: "只作为局部贪心基线，用于对比风险和协同质量。"
-  },
-  {
-    algorithm: "RiskAware",
-    routeId: "risk-aware-candidate",
-    role: "candidate",
-    explanation: "综合安全风险、拥堵、DDS 新鲜度和 Agent 置信度。"
-  },
-  {
-    algorithm: "MultiObjective",
-    routeId: "multi-objective-final",
-    role: "selected",
-    explanation: "当前最终策略倾向采用风险感知/多目标决策，并保留可解释评估指标。"
-  }
-];
-
 export function PolicyPage() {
   const planResult = useAppStore((state) => state.planResult);
   const trace = asMap(planResult?.dashboardTrace);
   const plannerComparison = asMap(trace.plannerComparison);
   const policyComparison = asMap(trace.policyComparison);
   const optimization = asMap(trace.policyOptimization);
-  const algorithms: PageMap[] = asList(plannerComparison.algorithms).length ? asList(plannerComparison.algorithms) : fallbackPolicies;
+  const algorithms: PageMap[] = asList(plannerComparison.algorithms);
   const policyResults = asList(policyComparison.policyResults);
+
+  if (!planResult) return <section className="cardPanel emptyPanel"><h3>尚无当前任务评估</h3><p>先在协同任务页生成方案，再查看当前响应提供的 baseline 对比和策略优化证据。下方实验工具仍可独立使用。</p></section>;
 
   return (
     <div className="stackPage routePage">
@@ -45,16 +20,17 @@ export function PolicyPage() {
             <span className="eyebrow">Policy Evaluation</span>
             <h3>策略评估</h3>
           </div>
-          <span className="softBadge success">risk-aware / multi-objective</span>
+          <span className="softBadge success">当前任务响应</span>
         </div>
+        {!algorithms.length && <p>本次响应未提供规划器对比数据。</p>}
         <div className="plannerRows">
           {algorithms.map((item) => {
             const itemMap = asMap(item);
             const algorithm = asText(itemMap.algorithm ?? itemMap.policyName);
-            const baseline = Boolean(itemMap.baseline) || asText(itemMap.role).toLowerCase() === "baseline" || ["Dijkstra", "Greedy"].includes(algorithm);
+            const baseline = Boolean(itemMap.baseline) || asText(itemMap.role).toLowerCase() === "baseline" || /^(Dijkstra|Greedy)/.test(algorithm);
             return (
               <article key={algorithm} className={baseline ? "baseline" : "selected"}>
-                <strong>{algorithm}</strong>
+                <strong>{algorithm} <small>{baseline ? "baseline 对照" : "候选策略"}</small></strong>
                 <span>{asText(itemMap.routeId ?? itemMap.route)}</span>
                 <div>
                   <small>time {asText(itemMap.averageTravelTime)}</small>
@@ -75,11 +51,9 @@ export function PolicyPage() {
             <h3>Agent 策略对比与优化状态</h3>
           </div>
         </div>
+        {!policyResults.length && <p>本次响应未提供策略评估数据。</p>}
         <div className="policyRows">
-          {(policyResults.length ? policyResults : [
-            { policyName: "RiskAwarePolicy", metrics: { averageReward: "-", averageSafetyRisk: "low", conflictResolutionAccuracy: "-", replanningCount: "-" } },
-            { policyName: "MultiObjectivePolicy", metrics: { averageReward: "-", averageSafetyRisk: "balanced", conflictResolutionAccuracy: "-", replanningCount: "-" } }
-          ]).map((item) => {
+          {policyResults.map((item) => {
             const metrics = asMap(item.metrics);
             return (
               <article key={asText(item.policyName)}>
@@ -91,12 +65,12 @@ export function PolicyPage() {
           })}
         </div>
         <p className="dashboardNote">
-          {asText(policyComparison.whyBestPolicy, "当前最终策略采用风险感知/多目标决策；Dijkstra 和 Greedy 仅用于 baseline 评估，不声称已完成 RL/MARL 训练。")}
+          {asText(policyComparison.whyBestPolicy, "本次响应未提供策略优选解释；Dijkstra 和 Greedy 仅为 baseline。")}
         </p>
         <div className="detailGridPanel">
           <article>
             <span>训练状态</span>
-            <strong>{asText(trace.trainingStatus, "no RL training")}</strong>
+            <strong>{asText(trace.trainingStatus, "本次未提供训练记录，不代表完成 RL/MARL")}</strong>
           </article>
           <article>
             <span>优化前</span>
