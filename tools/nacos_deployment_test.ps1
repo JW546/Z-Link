@@ -32,7 +32,7 @@ try {
   $failed=$false
   try { Wait-NacosProjectRegistration -Port 8081 -Attempts 1 } catch { $failed=$true }
   if (-not $failed) { throw 'Missing registration should fail deployment.' }
-  foreach($path in @((Join-Path $PSScriptRoot '../run.ps1'),(Join-Path $PSScriptRoot 'nacos_deployment.ps1'),(Join-Path $PSScriptRoot 'distributed_deployment.ps1'))) {
+  foreach($path in @((Join-Path $PSScriptRoot 'start_platform.ps1'),(Join-Path $PSScriptRoot 'nacos_deployment.ps1'),(Join-Path $PSScriptRoot 'distributed_deployment.ps1'))) {
     $tokens=$null; $errors=$null
     [void][System.Management.Automation.Language.Parser]::ParseFile($path,[ref]$tokens,[ref]$errors)
     if($errors.Count) { throw ($errors | Out-String) }

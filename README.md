@@ -45,6 +45,8 @@
 
 ## 常用命令
 
+日常启动只需双击根目录的 `run.bat`，它会启动前后端、Nacos、Sentinel 和 SkyWalking。内部启动逻辑位于 `tools/start_platform.ps1`。单项检查、DSL 实验及单独重启入口统一收在 `tools/manual/`，日常无需逐个运行。
+
 双击 `run.bat` 启动网页及后端服务。默认网页地址为 `http://127.0.0.1:5173`，端口占用时以启动窗口和 `artifacts/frontend-logs/deployment.json` 为准。
 
 六个核心模块为意图契约、通信适配、设备态势、冲突规划、解释观测和评估优化；另有入口、导航和仿真服务。服务治理与观测控制台：

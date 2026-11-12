@@ -1,5 +1,5 @@
 $ErrorActionPreference = "Stop"
-$repoRoot = $PSScriptRoot
+$repoRoot = Split-Path -Parent $PSScriptRoot
 . (Join-Path $repoRoot "tools/nacos_deployment.ps1")
 . (Join-Path $repoRoot "tools/distributed_deployment.ps1")
 . (Join-Path $repoRoot "tools/observability_deployment.ps1")
@@ -200,7 +200,7 @@ if (-not $nodePath) {
   throw "Node.js was not found. Install Node.js 18+ or copy portable Node.js to runtime\node."
 }
 
-$amapConfigPath = Join-Path $PSScriptRoot "frontend\amap.config.json"
+$amapConfigPath = Join-Path $repoRoot "frontend\amap.config.json"
 if (Test-Path $amapConfigPath) {
   try {
     $amapConfig = Get-Content $amapConfigPath -Raw | ConvertFrom-Json
