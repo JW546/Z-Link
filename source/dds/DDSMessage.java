@@ -7,6 +7,7 @@ import java.util.Map;
  * Message delivered over the virtual DDS bus.
  */
 public class DDSMessage {
+    public final String messageId = java.util.UUID.randomUUID().toString();
     public final String topic;
     public final String sourceId;
     public final String targetId;
@@ -15,6 +16,9 @@ public class DDSMessage {
     public final Map<String, Object> payload;
     public final DDSQoS qos;
     private volatile long deliveredAt;
+    private final java.util.Set<String> deliveredSubscriberIds = new java.util.LinkedHashSet<>();
+    public synchronized void markDeliveredTo(String subscriberId) { deliveredSubscriberIds.add(subscriberId); markDelivered(System.currentTimeMillis()); }
+    public synchronized java.util.List<String> deliveredSubscribers() { return new java.util.ArrayList<>(deliveredSubscriberIds); }
 
     public DDSMessage(String topic, String sourceId, String targetId, Map<String, Object> payload, DDSQoS qos) {
         this(topic, sourceId, targetId, payload, qos, extractConfidence(payload), System.currentTimeMillis());
@@ -75,11 +79,13 @@ public class DDSMessage {
 
     public Map<String, Object> toMap() {
         Map<String, Object> map = new LinkedHashMap<String, Object>();
+        map.put("messageId", messageId);
         map.put("topic", topic);
         map.put("sourceId", sourceId);
         map.put("targetId", targetId);
         map.put("timestamp", timestamp);
         map.put("deliveredAt", deliveredAt);
+        map.put("deliveredSubscriberIds", deliveredSubscribers());
         map.put("confidence", confidence);
         map.put("messageFreshness", messageFreshness());
         map.put("expired", isExpired());

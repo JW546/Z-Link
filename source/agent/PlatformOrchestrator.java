@@ -25,8 +25,12 @@ public class PlatformOrchestrator {
     private final MissionHistoryService historyService = MissionHistoryService.getInstance();
 
     public Map<String, Object> buildFullPlan(String text, String missionId) {
+        return buildFullPlan(text, missionId, null, null);
+    }
+
+    public Map<String, Object> buildFullPlan(String text, String missionId, String liveOrigin, Map<String, Object> coordinates) {
         String source = safeText(text, "紧急调度无人车将患者送往医院，并请求无人机和 RSU 协同");
-        MissionDslModel mission = MissionDslModel.fromText(source, missionId);
+        MissionDslModel mission = MissionDslModel.fromText(source, missionId, liveOrigin, coordinates);
         IntentProfile intent = parseIntent(source);
         Map<String, Object> structuredDsl = mission.toMap();
         List<Map<String, Object>> devices = deviceCatalog();
@@ -185,7 +189,7 @@ public class PlatformOrchestrator {
         intent.taskType = inferTaskType(text, lower);
         intent.origin = extractAfter(text, "从", "出发", "观音桥");
         intent.destination = inferDestination(text);
-        intent.urgency = containsAny(text, "紧急", "急", "马上", "救援", "患者", "120", "最快") ? "HIGH" : "MEDIUM";
+        intent.urgency = IntentUrgency.infer(text);
         intent.safetyPreference = containsAny(text, "安全", "稳定", "保守", "避开风险") ? "SAFETY_FIRST" : "BALANCED";
         intent.reliabilityRequirement = containsAny(text, "可靠", "必须送达", "应急", "救援", "医疗") ? "RELIABLE" : "BEST_EFFORT_ACCEPTABLE";
         intent.timeLimitMinutes = extractTimeLimit(text, intent.urgency.equals("HIGH") ? 20 : 45);
@@ -450,11 +454,7 @@ public class PlatformOrchestrator {
     }
 
     private String inferDestination(String text) {
-        String[] known = {"西南大学附属医院", "医院", "江北机场", "解放碑", "观音桥", "重庆北站", "事故路段"};
-        for (String item : known) {
-            if (text.contains(item)) return "医院".equals(item) ? "西南大学附属医院" : item;
-        }
-        return extractAfter(text, "到", "，", "西南大学附属医院");
+        return agent.IntentDestination.infer(text);
     }
 
     private List<String> inferDevices(String text, String taskType) {

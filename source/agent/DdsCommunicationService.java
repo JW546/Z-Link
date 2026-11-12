@@ -42,6 +42,7 @@ public class DdsCommunicationService {
         QosPolicyModel policy = qos == null ? QosPolicyModel.create(topic, true, "默认可靠发布策略") : qos;
         Map<String, Object> event = event(missionId, "", "PUBLISH", topic, "SENT",
             "message accepted by " + runtimeMode, 0, policy, 0);
+        event.put("payload", payload);
         if (REAL_DDS.equals(runtimeMode)) {
             tryInvokeRealPublish(topic, payload);
         }

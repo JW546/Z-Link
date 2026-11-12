@@ -24,6 +24,7 @@ function Layout({ children }: { children: ReactNode }) {
       <Link className="brandBlock" to="/workbench"><img className="brandLogo" src="/z-link-logo.png" alt="Z-Link"/><div><strong>Z-Link</strong><span>智通无阻</span></div></Link>
       <nav className="vehicleNav" aria-label="主要导航">
         <NavLink to="/workbench">行程导航</NavLink>
+        <NavLink to="/simulation">虚拟场景</NavLink>
         <NavLink to="/topics">协同感知</NavLink>
         <NavLink to="/missions">行程记录</NavLink>
       </nav>
@@ -69,6 +70,7 @@ export default function App() {
       <Route path="/" element={<Navigate to="/workbench" replace />} />
       <Route path="/overview" element={<RequireAuth><Navigate to="/workbench" replace /></RequireAuth>} />
       <Route path="/workbench" element={<RequireAuth><WorkbenchPage /></RequireAuth>} />
+      <Route path="/simulation" element={<RequireAuth><WorkbenchPage view="simulation" /></RequireAuth>} />
       <Route path="/missions" element={<RequireAuth><TripHistoryPage /></RequireAuth>} />
       <Route path="/mission-archive" element={<RequireAuth><MissionsPage /></RequireAuth>} />
       <Route path="/topics" element={<RequireAuth><AwarenessPage /></RequireAuth>} />

@@ -45,6 +45,18 @@
 
 ## 常用命令
 
+双击 `run.bat` 启动网页及后端服务。默认网页地址为 `http://127.0.0.1:5173`，端口占用时以启动窗口和 `artifacts/frontend-logs/deployment.json` 为准。
+
+六个核心模块为意图契约、通信适配、设备态势、冲突规划、解释观测和评估优化；另有入口、导航和仿真服务。服务治理与观测控制台：
+
+- Nacos：`http://127.0.0.1:8848/nacos/`。
+- Sentinel：`http://127.0.0.1:8070/`。
+- SkyWalking：`http://127.0.0.1:8088/`。
+
+运行时使用 `runtime/jdk`、`runtime/node`、`lib` 和前端依赖；Nacos 默认安装在同级 `nacos-local`，观测组件默认安装在同级 `zlink-observability`。保留这些依赖及本地配置，才能继续免安装启动。地图配置位于 `frontend/amap.config.json`，不要提交密钥。
+
+`data/scenes`、`frontend/public/beibei-osm.json` 是仿真所需道路数据，`test-fixtures` 和前端测试夹具是测试数据。`artifacts` 内的服务日志、部署信息和解释归档由运行过程生成，不属于项目源代码；服务运行时应保留。
+
 运行完整本地闭环：
 
 ```powershell

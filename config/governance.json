@@ -1,0 +1,11 @@
+{
+  "qps": {
+    "POST /api/nlu/parse": 10,
+    "POST /api/agent/plan": 10,
+    "POST /api/navigation/route": 5,
+    "POST /api/simulation/start": 3,
+    "POST /api/simulation/tick": 30,
+    "GET /api/simulation/state": 20,
+    "GET /api/simulation/dds-events": 20
+  }
+}

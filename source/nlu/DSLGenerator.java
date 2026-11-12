@@ -32,6 +32,8 @@ public class DSLGenerator {
 
     private static String DEFAULT_ORIGIN = "重庆市江北区观音桥";
     private static String DEFAULT_ORIGIN_LOCATION = "106.5516,29.5630";
+    private String currentOrigin = DEFAULT_ORIGIN;
+    private String currentOriginLocation = DEFAULT_ORIGIN_LOCATION;
 
     private static AmapRealAPI getAmapService() {
         if (amapService == null) {
@@ -58,6 +60,18 @@ public class DSLGenerator {
     }
 
     public String generateDSL(NLUResult result) {
+        currentOrigin = safe(result == null ? null : result.getStartLocation(), DEFAULT_ORIGIN);
+        currentOriginLocation = DEFAULT_ORIGIN_LOCATION;
+        return generateDSLInternal(result);
+    }
+
+    public String generateDSL(NLUResult result, String origin, String coordinates) {
+        currentOrigin = safe(origin, DEFAULT_ORIGIN);
+        currentOriginLocation = safe(coordinates, DEFAULT_ORIGIN_LOCATION);
+        return generateDSLInternal(result);
+    }
+
+    private String generateDSLInternal(NLUResult result) {
         if (result == null) {
             return "// [提示] NLU结果为空，无法生成TCL\n";
         }
@@ -112,7 +126,7 @@ public class DSLGenerator {
         task.append("        string actor_role = \"").append(inferActorRole(intent, result.getOriginalText())).append("\";\n");
         task.append("        string goal = \"").append(escape(buildGoal(intent, result))).append("\";\n");
         task.append("        string destination = \"").append(escape(safe(result.getDestination(), "none"))).append("\";\n");
-        task.append("        string start_location = \"").append(escape(safe(result.getStartLocation(), DEFAULT_ORIGIN))).append("\";\n");
+        task.append("        string start_location = \"").append(escape(currentOrigin)).append("\";\n");
         task.append("        string urgency = \"").append(result.getUrgencyLevel().name()).append("\";\n");
         task.append("        string cost_preference = \"").append(result.getCostPreference().name()).append("\";\n");
         task.append("        string route_preference = \"").append(result.getRoutePreference().name()).append("\";\n");
@@ -322,7 +336,7 @@ public class DSLGenerator {
 
             if (destGeo.isSuccess()) {
                 AmapRealAPI.AmapRouteResult route = amap.drivingWithStrategy(
-                    DEFAULT_ORIGIN_LOCATION, destGeo.getLocationString(), strategy);
+                    currentOriginLocation, destGeo.getLocationString(), strategy);
 
                 if (route.isSuccess()) {
                     distanceKm = Math.max(1, (int) route.getDistanceKm());
@@ -351,7 +365,7 @@ public class DSLGenerator {
         path.append("    path ").append(PATH_NAME).append(" {\n");
         path.append("        string route_type = \"").append(routeType).append("\";\n");
         path.append("        string strategy = \"").append(strategyName).append("\";\n");
-        path.append("        string start = \"").append(escape(DEFAULT_ORIGIN)).append("\";\n");
+        path.append("        string start = \"").append(escape(currentOrigin)).append("\";\n");
         path.append("        string end = \"").append(escape(result.getDestination())).append("\";\n");
         if (!waypoints.isEmpty()) {
             path.append("        string waypoints = \"").append(escape(waypoints)).append("\";\n");
@@ -607,7 +621,7 @@ public class DSLGenerator {
 
     private String buildGoal(Intent intent, NLUResult result) {
         String destination = safe(result.getDestination(), "目标未指定");
-        String start = safe(result.getStartLocation(), DEFAULT_ORIGIN);
+        String start = currentOrigin;
         String text = safe(result.getOriginalText(), "").toLowerCase(Locale.ROOT);
         List<String> goalParts = new ArrayList<>();
 
@@ -772,13 +786,13 @@ public class DSLGenerator {
     private String getWaypoints(NLUResult.RoutePreference pref) {
         switch (pref) {
             case TIME_FIRST:
-                return buildWaypointHint("time", DEFAULT_ORIGIN);
+                return buildWaypointHint("time", currentOrigin);
             case COST_FIRST:
-                return buildWaypointHint("cost", DEFAULT_ORIGIN);
+                return buildWaypointHint("cost", currentOrigin);
             case SCENIC:
-                return buildWaypointHint("scenic", DEFAULT_ORIGIN);
+                return buildWaypointHint("scenic", currentOrigin);
             default:
-                return buildWaypointHint("balanced", DEFAULT_ORIGIN);
+                return buildWaypointHint("balanced", currentOrigin);
         }
     }
 
@@ -798,7 +812,7 @@ public class DSLGenerator {
             if (destGeo.isSuccess()) {
                 int strategy = getDrivingStrategy(result);
                 AmapRealAPI.AmapRouteResult route = amap.drivingWithStrategy(
-                    DEFAULT_ORIGIN_LOCATION, destGeo.getLocationString(), strategy);
+                    currentOriginLocation, destGeo.getLocationString(), strategy);
 
                 if (route.isSuccess()) {
                     return Math.max(1, (int) route.getDistanceKm());
@@ -828,7 +842,7 @@ public class DSLGenerator {
             if (destGeo.isSuccess()) {
                 int strategy = getDrivingStrategy(result);
                 AmapRealAPI.AmapRouteResult route = amap.drivingWithStrategy(
-                    DEFAULT_ORIGIN_LOCATION, destGeo.getLocationString(), strategy);
+                    currentOriginLocation, destGeo.getLocationString(), strategy);
 
                 if (route.isSuccess()) {
                     return Math.max(1, (int) route.getDurationMinutes());

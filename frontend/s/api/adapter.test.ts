@@ -23,3 +23,10 @@ it("禁止模拟回退时保留失败，不伪造方案", async () => {
  const { backend } = await import("./adapter");
  await expect(backend.generatePlan("去医院")).rejects.toThrow("offline");
 });
+
+it("场景任务绑定失败时显示后端原因，不退回固定模拟场景",async()=>{
+ vi.stubEnv('VITE_ALLOW_API_FALLBACK_MOCK','true');
+ post.mockRejectedValue({response:{data:{message:'终点不在场景文件中'}}});
+ const {backend}=await import('./adapter');
+ await expect(backend.startSimulation('beibei-district','从天生丽街到北京')).rejects.toThrow('终点不在场景文件中');
+});

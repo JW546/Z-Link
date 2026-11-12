@@ -1,4 +1,5 @@
 {
-  "webKey": "your-amap-web-key",
+  "webServiceKey": "your-amap-web-service-key",
+  "jsApiKey": "your-amap-js-api-key",
   "securityJsCode": "your-amap-security-js-code"
 }

@@ -279,6 +279,67 @@ public class AmapRealAPI {
     public AmapRouteResult driving(String origin, String destination) {
         return drivingWithStrategy(origin, destination, 0);
     }
+
+    /** Returns real driving-road geometry from AMap; unlike driving(), never fabricates fallback geometry. */
+    public Map<String, Object> drivingGeometry(String origin, String destination, int strategy) {
+        Map<String, Object> result = new LinkedHashMap<String, Object>();
+        result.put("source", "amap_web_service");
+        result.put("available", false);
+        result.put("nodes", new ArrayList<Map<String, Object>>());
+        result.put("edges", new ArrayList<Map<String, Object>>());
+        if (simulationMode || origin == null || destination == null) {
+            result.put("reason", "AMAP_API_KEY or valid coordinates are unavailable");
+            return result;
+        }
+        try {
+            String url = AMAP_DIRECTION_URL + "/driving?origin=" + URLEncoder.encode(origin, "UTF-8")
+                + "&destination=" + URLEncoder.encode(destination, "UTF-8") + "&strategy=" + strategy
+                + "&key=" + URLEncoder.encode(apiKey, "UTF-8") + "&extensions=all&output=json";
+            JsonObject root = JsonParser.parseString(sendGet(url)).getAsJsonObject();
+            if (!"1".equals(root.has("status") ? root.get("status").getAsString() : "0")) {
+                result.put("reason", root.has("info") ? root.get("info").getAsString() : "AMap route request failed");
+                return result;
+            }
+            JsonArray paths = root.getAsJsonObject("route").getAsJsonArray("paths");
+            if (paths == null || paths.isEmpty()) { result.put("reason", "AMap returned no drivable route"); return result; }
+            JsonObject path = paths.get(0).getAsJsonObject();
+            JsonArray steps = path.getAsJsonArray("steps");
+            List<Map<String, Object>> nodes = new ArrayList<Map<String, Object>>();
+            List<Map<String, Object>> edges = new ArrayList<Map<String, Object>>();
+            Map<String, Integer> nodeIndexes = new LinkedHashMap<String, Integer>();
+            if (steps != null) for (int s = 0; s < steps.size(); s++) {
+                JsonObject step = steps.get(s).getAsJsonObject();
+                String road = step.has("road") ? step.get("road").getAsString() : "";
+                String encoded = step.has("polyline") ? step.get("polyline").getAsString() : "";
+                String[] coords = encoded.split(";");
+                int previous = -1;
+                for (String coord : coords) {
+                    String[] xy = coord.split(","); if (xy.length != 2) continue;
+                    double lng = Double.parseDouble(xy[0]), lat = Double.parseDouble(xy[1]);
+                    String key = String.format(java.util.Locale.ROOT, "%.5f,%.5f", lng, lat);
+                    Integer index = nodeIndexes.get(key);
+                    if (index == null) {
+                        index = nodes.size(); nodeIndexes.put(key, index);
+                        Map<String, Object> node = new LinkedHashMap<String, Object>();
+                        node.put("nodeId", "amap-node-" + index); node.put("lng", lng); node.put("lat", lat);
+                        node.put("label", road); nodes.add(node);
+                    }
+                    if (previous >= 0 && previous != index.intValue()) {
+                        Map<String, Object> edge = new LinkedHashMap<String, Object>();
+                        edge.put("edgeId", "amap-edge-" + edges.size()); edge.put("fromNodeId", "amap-node-" + previous);
+                        edge.put("toNodeId", "amap-node-" + index); edge.put("roadName", road);
+                        edge.put("congestionLevel", 0.0); edge.put("riskScore", 0.0); edge.put("event", ""); edges.add(edge);
+                    }
+                    previous = index;
+                }
+            }
+            if (edges.isEmpty()) { result.put("reason", "AMap route contained no road geometry"); return result; }
+            result.put("available", true); result.put("nodes", nodes); result.put("edges", edges);
+            result.put("distanceMeters", path.has("distance") ? path.get("distance").getAsDouble() : 0);
+            result.put("durationSeconds", path.has("duration") ? path.get("duration").getAsDouble() : 0);
+            result.put("reason", ""); return result;
+        } catch (Exception e) { result.put("reason", "AMap route geometry error: " + e.getMessage()); return result; }
+    }
     
     /**
      * 根据策略驾车路径规划

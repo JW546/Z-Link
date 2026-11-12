@@ -19,6 +19,7 @@ public class MissionDslModel {
     public String taskType;
     public String priority;
     public String source;
+    public Map<String, Object> sourceCoordinates = new LinkedHashMap<String, Object>();
     public String target;
     public List<String> devices = new ArrayList<String>();
     public List<String> constraints = new ArrayList<String>();
@@ -37,6 +38,10 @@ public class MissionDslModel {
     public String safetyPreference;
 
     public static MissionDslModel fromText(String text, String missionId) {
+        return fromText(text, missionId, null, null);
+    }
+
+    public static MissionDslModel fromText(String text, String missionId, String liveOrigin, Map<String, Object> coordinates) {
         String sourceText = text == null || text.trim().isEmpty()
             ? "紧急调度无人车将患者送往医院，并请求无人机和 RSU 协同"
             : text.trim();
@@ -46,8 +51,10 @@ public class MissionDslModel {
         model.missionId = missionId == null || missionId.isBlank() ? "MSN-" + System.currentTimeMillis() : missionId;
         model.originalText = sourceText;
         model.taskType = inferTaskType(sourceText, lower);
-        model.priority = containsAny(sourceText, "紧急", "急", "马上", "救援", "患者", "120", "最快") ? "HIGH" : "MEDIUM";
+        model.priority = IntentUrgency.infer(sourceText);
         model.source = extractAfter(sourceText, "从", "出发", "观音桥");
+        if (liveOrigin != null && !liveOrigin.isBlank()) model.source = liveOrigin;
+        if (coordinates != null) model.sourceCoordinates.putAll(coordinates);
         model.target = inferDestination(sourceText);
         model.devices = inferDevices(sourceText, model.taskType);
         model.safetyPreference = containsAny(sourceText, "安全", "稳定", "保守", "避开风险") ? "SAFETY_FIRST" : "BALANCED";
@@ -79,6 +86,7 @@ public class MissionDslModel {
             }
         }
         model.routeRequirement.put("source", model.source);
+        if (!model.sourceCoordinates.isEmpty()) model.routeRequirement.put("sourceCoordinates", model.sourceCoordinates);
         model.routeRequirement.put("target", model.target);
         model.routeRequirement.put("priority", model.priority);
         model.routeRequirement.put("safetyPreference", model.safetyPreference);
@@ -101,6 +109,7 @@ public class MissionDslModel {
         map.put("taskType", taskType);
         map.put("priority", priority);
         map.put("source", source);
+        if (!sourceCoordinates.isEmpty()) map.put("sourceCoordinates", sourceCoordinates);
         map.put("target", target);
         map.put("devices", devices);
         map.put("constraints", constraints);
@@ -205,11 +214,7 @@ public class MissionDslModel {
     }
 
     private static String inferDestination(String text) {
-        String[] known = {"西南大学附属医院", "医院", "江北机场", "解放碑", "观音桥", "重庆北站", "事故路段"};
-        for (String item : known) {
-            if (text.contains(item)) return "医院".equals(item) ? "西南大学附属医院" : item;
-        }
-        return extractAfter(text, "到", "，", "西南大学附属医院");
+        return agent.IntentDestination.infer(text);
     }
 
     private static List<String> inferDevices(String text, String taskType) {

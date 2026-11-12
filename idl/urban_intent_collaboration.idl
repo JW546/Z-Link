@@ -139,6 +139,8 @@ module urban {
     TextString natural_language;
     IdString task_type;       // BML What
     unsigned long time_limit_minutes;   // BML When
+    double origin_latitude;   // browser-provided mission start, WGS84
+    double origin_longitude;
     ContractString dsl_contract;
     sequence<IdString, 16> required_agents;
     unsigned long default_status_interval_ms;

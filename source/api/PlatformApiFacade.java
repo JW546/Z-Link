@@ -24,9 +24,13 @@ public class PlatformApiFacade {
     }
 
     public Map<String, Object> generatePlan(String text, String missionId) {
+        return generatePlan(text, missionId, null, null);
+    }
+
+    public Map<String, Object> generatePlan(String text, String missionId, String liveOrigin, Map<String, Object> coordinates) {
         Map<String, Object> result = new LinkedHashMap<String, Object>();
         result.put("collaboration", collaborationDecisionEngine.evaluate(text, missionId));
-        result.put("platformPlan", platformOrchestrator.buildFullPlan(text, missionId));
+        result.put("platformPlan", platformOrchestrator.buildFullPlan(text, missionId, liveOrigin, coordinates));
         return result;
     }
 

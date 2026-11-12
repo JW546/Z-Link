@@ -1,5 +1,8 @@
 $ErrorActionPreference = "Stop"
 $repoRoot = $PSScriptRoot
+. (Join-Path $repoRoot "tools/nacos_deployment.ps1")
+. (Join-Path $repoRoot "tools/distributed_deployment.ps1")
+. (Join-Path $repoRoot "tools/observability_deployment.ps1")
 $frontendRoot = Join-Path $repoRoot "frontend"
 $apiPort = if ([string]::IsNullOrWhiteSpace($env:API_PORT)) { 8080 } else { [int]$env:API_PORT }
 $frontendPort = if ([string]::IsNullOrWhiteSpace($env:FRONTEND_PORT)) { 5173 } else { [int]$env:FRONTEND_PORT }
@@ -97,6 +100,7 @@ function Find-FreePort {
 }
 
 function Start-ApiIfNeeded {
+  if ((Test-ServiceRole $apiPort "gateway") -and (Test-NacosProjectInstance $apiPort)) { Assert-ServiceObservability $apiPort; return }
   if (Test-ApiHealth -Port $apiPort) {
     $requestedPort = $apiPort
     $script:apiPort = Find-FreePort -PreferredPort ($apiPort + 1)
@@ -137,8 +141,7 @@ function Start-ApiIfNeeded {
   $classpath = @(
     (Join-Path $repoRoot "build-classes"),
     (Join-Path $repoRoot "generated-src"),
-    (Join-Path $repoRoot "lib\gson-2.10.1.jar"),
-    (Join-Path $repoRoot "lib\antlr-4.13.2-complete.jar")
+    (Join-Path $repoRoot "lib/*")
   ) -join ";"
 
   if ($javacExe) {
@@ -154,12 +157,13 @@ function Start-ApiIfNeeded {
   }
 
   Write-Host "[start_frontend] Starting Java API server on http://127.0.0.1:$apiPort/api ..."
-  $apiArgs = @(
+  $apiArgs = @(Get-ObservabilityJvmArgs -Root $repoRoot -Service "zlink-intent-collaboration") + @(
+    "-Xms32m", "-Xmx384m",
     "-Dfile.encoding=UTF-8",
     "-cp",
-    $classpath,
+    "`"$classpath`"",
     "server.FrontendApiServer",
-    "$apiPort"
+    "$apiPort", "gateway"
   )
   $apiProcess = Start-Process -FilePath $javaExe `
     -ArgumentList $apiArgs `
@@ -172,6 +176,7 @@ function Start-ApiIfNeeded {
   for ($i = 0; $i -lt 80; $i++) {
     if (Test-ApiHealth -Port $apiPort) {
       Write-Host "[start_frontend] API is ready on http://127.0.0.1:$apiPort/api"
+      Wait-NacosProjectRegistration -Port $apiPort
       return
     }
     if ($apiProcess.HasExited) {
@@ -199,14 +204,15 @@ $amapConfigPath = Join-Path $PSScriptRoot "frontend\amap.config.json"
 if (Test-Path $amapConfigPath) {
   try {
     $amapConfig = Get-Content $amapConfigPath -Raw | ConvertFrom-Json
+    if ([string]::IsNullOrWhiteSpace($env:AMAP_API_KEY)) {
+      $candidateServiceKey = $amapConfig.webServiceKey
+      if ([string]::IsNullOrWhiteSpace($candidateServiceKey)) { $candidateServiceKey = $amapConfig.webKey }
+      if (-not [string]::IsNullOrWhiteSpace($candidateServiceKey)) { $env:AMAP_API_KEY = $candidateServiceKey }
+    }
     if ([string]::IsNullOrWhiteSpace($env:VITE_AMAP_WEB_KEY)) {
-      $candidateWebKey = $amapConfig.VITE_AMAP_WEB_KEY
-      if ([string]::IsNullOrWhiteSpace($candidateWebKey)) {
-        $candidateWebKey = $amapConfig.webKey
-      }
-      if (-not [string]::IsNullOrWhiteSpace($candidateWebKey)) {
-        $env:VITE_AMAP_WEB_KEY = $candidateWebKey
-      }
+      $candidateJsKey = $amapConfig.VITE_AMAP_WEB_KEY
+      if ([string]::IsNullOrWhiteSpace($candidateJsKey)) { $candidateJsKey = $amapConfig.jsApiKey }
+      if (-not [string]::IsNullOrWhiteSpace($candidateJsKey)) { $env:VITE_AMAP_WEB_KEY = $candidateJsKey }
     }
     if ([string]::IsNullOrWhiteSpace($env:VITE_AMAP_SECURITY_JS_CODE)) {
       $candidateSecurityCode = $amapConfig.VITE_AMAP_SECURITY_JS_CODE
@@ -218,12 +224,8 @@ if (Test-Path $amapConfigPath) {
       }
     }
   } catch {
-    throw "Failed to parse $amapConfigPath. Use valid JSON with webKey and optional securityJsCode."
+    throw "Failed to parse $amapConfigPath. Use JSON with webServiceKey/webKey, optional jsApiKey, and optional securityJsCode."
   }
-}
-
-if ([string]::IsNullOrWhiteSpace($env:VITE_AMAP_WEB_KEY) -and -not [string]::IsNullOrWhiteSpace($env:AMAP_API_KEY)) {
-  $env:VITE_AMAP_WEB_KEY = $env:AMAP_API_KEY
 }
 
 if ([string]::IsNullOrWhiteSpace($env:VITE_AMAP_SECURITY_JS_CODE) -and -not [string]::IsNullOrWhiteSpace($env:AMAP_SECURITY_JS_CODE)) {
@@ -231,6 +233,10 @@ if ([string]::IsNullOrWhiteSpace($env:VITE_AMAP_SECURITY_JS_CODE) -and -not [str
 }
 
 $env:VITE_API_BASE_URL = "/api"
+$nacosJava=Find-Executable "java.exe" @((Join-Path $repoRoot "runtime/jdk/bin/java.exe"))
+Start-NacosIfNeeded -Root $repoRoot -JavaPath $nacosJava -Logs $logDir
+Start-Observability -Root $repoRoot -JavaPath $nacosJava
+Start-DistributedWorkers -JavaPath $nacosJava
 Start-ApiIfNeeded
 $env:API_PORT = "$apiPort"
 $env:VITE_API_PROXY_TARGET = "http://127.0.0.1:$apiPort"
@@ -247,6 +253,7 @@ if (-not (Test-PortFree -Port $frontendPort)) {
   Write-Host "[start_frontend] Frontend port $requestedFrontendPort is busy; using free port $frontendPort."
 }
 
+@{apiPort=$apiPort;frontendPort=$frontendPort;root=$repoRoot} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $logDir 'deployment.json') -Encoding utf8
 Write-Host "[start_frontend] Opening frontend on http://127.0.0.1:$frontendPort"
 Write-Host "[start_frontend] API proxy target is $env:VITE_API_PROXY_TARGET"
 & $nodePath "node_modules\vite\bin\vite.js" --host 127.0.0.1 --port $frontendPort --strictPort --open

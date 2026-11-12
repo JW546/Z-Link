@@ -13,10 +13,14 @@ public class VirtualDeviceState {
     public String roadNodeId;
     public double x;
     public double y;
+    public double latitude;
+    public double longitude;
     public double speedMps;
     public double batteryLevel;
     public String status;
     public String currentRouteId;
+    public String roadEdgeId="",edgeFromNodeId="",edgeToNodeId="";
+    public double distanceOnEdgeMeters=0,totalTravelMeters=0,edgeProgress=0,schematicX=Double.NaN,schematicY=Double.NaN;
 
     public VirtualDeviceState(String deviceId, String deviceType, String label,
                               String roadNodeId, double x, double y) {
@@ -40,10 +44,13 @@ public class VirtualDeviceState {
         map.put("roadNodeId", roadNodeId);
         map.put("x", round(x));
         map.put("y", round(y));
+        map.put("lat", Math.round(latitude*1000000.0)/1000000.0);
+        map.put("lng", Math.round(longitude*1000000.0)/1000000.0);
         map.put("speedMps", round(speedMps));
         map.put("batteryLevel", round(batteryLevel));
         map.put("status", status);
-        map.put("currentRouteId", currentRouteId);
+        map.put("currentRouteId", currentRouteId);map.put("roadEdgeId",roadEdgeId);map.put("edgeProgress",edgeProgress);map.put("totalTravelMeters",totalTravelMeters);
+        if(Double.isFinite(schematicX)){map.put("schematicX",schematicX);map.put("schematicY",schematicY);}
         return map;
     }
 

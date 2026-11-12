@@ -19,6 +19,7 @@ import java.util.function.Consumer;
  */
 public class VirtualDDSMessageBus {
     public static final String TOPIC_INTENT_DSL = "cabin/passenger/intent.dsl";
+    public static final String TOPIC_RUNTIME_INTENT_CONTRACT = "runtime/intent/contract";
     public static final String TOPIC_VEHICLE_STATUS = "vehicle/status/telemetry";
     public static final String TOPIC_ROUTE_SUGGESTION = "vehicle/route/suggestion";
     public static final String TOPIC_DRONE_OBSERVATION = "drone/traffic/observation";
@@ -82,9 +83,21 @@ public class VirtualDDSMessageBus {
     }
 
     public void subscribe(String topic, Consumer<DDSMessage> consumer) {
+        registerSubscription(topic,message->{consumer.accept(message);message.markDelivered(System.currentTimeMillis());});
+    }
+    private void registerSubscription(String topic,Consumer<DDSMessage> consumer){
         ensureTopic(topic);
-        subscribers.computeIfAbsent(topic, ignored -> new CopyOnWriteArrayList<Consumer<DDSMessage>>())
-            .add(consumer);
+        subscribers.computeIfAbsent(topic, ignored -> new CopyOnWriteArrayList<Consumer<DDSMessage>>()).add(consumer);
+    }
+
+    /** Named subscriptions receive only broadcasts or messages addressed to this subscriber. */
+    public void subscribe(String topic,String subscriberId,Consumer<DDSMessage> consumer) {
+        if(subscriberId==null||subscriberId.isBlank())throw new IllegalArgumentException("Subscriber ID is required");
+        registerSubscription(topic,message->{
+            if(!"ALL".equals(message.targetId)&&!subscriberId.equals(message.targetId))return;
+            consumer.accept(message);
+            message.markDeliveredTo(subscriberId);
+        });
     }
 
     public DDSMessage publish(String topic, String sourceId, Map<String, Object> payload, DDSQoS qos) {
@@ -128,6 +141,7 @@ public class VirtualDDSMessageBus {
 
     private void registerDefaultTopics() {
         registerTopic(TOPIC_INTENT_DSL, "IntentTaskContract", DDSQoS.reliable());
+        registerTopic(TOPIC_RUNTIME_INTENT_CONTRACT, "urban.RuntimeIntentContract", DDSQoS.reliable());
         registerTopic(TOPIC_VEHICLE_STATUS, "VirtualVehicleStatus", DDSQoS.bestEffort());
         registerTopic(TOPIC_ROUTE_SUGGESTION, "RouteSuggestion", DDSQoS.reliable());
         registerTopic(TOPIC_DRONE_OBSERVATION, "TrafficObservation", DDSQoS.bestEffort());
@@ -159,7 +173,6 @@ public class VirtualDDSMessageBus {
     }
 
     private void deliver(DDSMessage message, List<Consumer<DDSMessage>> handlers) {
-        message.markDelivered(System.currentTimeMillis());
         for (Consumer<DDSMessage> handler : handlers) {
             handler.accept(message);
         }

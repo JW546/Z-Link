@@ -34,6 +34,10 @@ public class NLToDSLToJavaPipeline {
      * 鎵ц瀹屾暣娴佺▼
      */
     public Result execute(String naturalLanguage, String outputName) {
+        return execute(naturalLanguage, outputName, null, null);
+    }
+
+    public Result execute(String naturalLanguage, String outputName, String origin, String coordinates) {
         Result result = new Result();
         result.naturalLanguage = naturalLanguage;
         result.startTime = System.currentTimeMillis();
@@ -42,6 +46,7 @@ public class NLToDSLToJavaPipeline {
             // Step 1: 鑷劧璇█ -> NLU
             System.out.println("\n[Step 1] 鑷劧璇█瑙ｆ瀽");
             NLUResult nluResult = nlu.processToResult(naturalLanguage);
+            if (origin != null && !origin.isBlank()) nluResult.setStartLocation(origin);
             result.nluResult = nluResult;
             System.out.println("  鎰忓浘: " + nluResult.getPrimaryIntent());
             System.out.println("  鐩殑鍦? " + nluResult.getDestination());
@@ -49,7 +54,9 @@ public class NLToDSLToJavaPipeline {
             
             // Step 2: NLU -> DSL
             System.out.println("\n[Step 2] 鐢熸垚DSL浠ｇ爜");
-            String dslCode = dslGen.generateDSL(nluResult);
+            String dslCode = origin != null && !origin.isBlank()
+                ? dslGen.generateDSL(nluResult, origin, coordinates)
+                : dslGen.generateDSL(nluResult);
             result.dslCode = dslCode;
             
             // Step 3: 淇濆瓨DSL鏂囦欢

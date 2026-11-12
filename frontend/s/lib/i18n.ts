@@ -27,12 +27,12 @@ export const assistantGreeting: Record<LocaleCode, string> = {
 
 export const starterTemplates: Record<LocaleCode, string[]> = {
   "zh-CN": [
-    "我要尽快去西南大学附属医院，路上如果拥堵就让无人机看一下前方，帮我选最快路线。",
+    "我要尽快去吾悦广场，路上如果拥堵就让无人机看一下前方，帮我选最快路线。",
     "前面看起来有点堵，帮我问问后车和无人机，选择更稳的路线。",
     "我要去江北机场，优先安全，但如果有畅通路线可以提醒我。"
   ],
   "en-US": [
-    "I need to get to Southwest University Affiliated Hospital as quickly as possible. If traffic is heavy, ask the drone to look ahead and choose the fastest route.",
+    "I need to get to Wuyue Plaza as quickly as possible. If traffic is heavy, ask the drone to look ahead and choose the fastest route.",
     "It looks congested ahead. Ask the following car and drone for advice, then choose a steadier route.",
     "I need to go to Jiangbei Airport. Prioritize safety, but notify me if a clear route appears."
   ]

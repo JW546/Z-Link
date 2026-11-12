@@ -1,3 +1,6 @@
+import { TickTopicFlow } from "../components/TickTopicFlow";
+import type { SimulationStage } from "../lib/simulationStage";
+import { SimulationTopology } from "../components/SimulationTopology";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { backend } from "../api/adapter";
@@ -74,11 +77,12 @@ function StatusBadge({ tone = "neutral", children }: { tone?: "neutral" | "good"
   return <span className={`cockpitBadge ${tone}`}>{children}</span>;
 }
 
-function JsonInspector({ value, title = "原始 JSON" }: { value: unknown; title?: string }) {
+function JsonInspector({ value, title = "原始 JSON",className="jsonInspector" }: { value: unknown; title?: string;className?:string }) {
+  const [open,setOpen]=useState(false);
   return (
-    <details className="jsonInspector">
+    <details className={className} open={open} onToggle={event=>setOpen(event.currentTarget.open)}>
       <summary>{title}</summary>
-      <pre>{JSON.stringify(value ?? {}, null, 2)}</pre>
+      {open&&<pre>{JSON.stringify(value ?? {}, null, 2)}</pre>}
     </details>
   );
 }
@@ -94,30 +98,40 @@ function ScenarioCard({ scenario, onRun }: { scenario: DashboardMap; onRun: (sce
   );
 }
 
-function VirtualTrafficSimulationPanel({
+export function VirtualTrafficSimulationPanel({
   scenarios,
   state,
   tickResult,
   ddsEvents,
+  mapData,
   selectedScenario,
   setSelectedScenario,
   onStart,
   onTick,
+  tickBusy,
+  advanceCount = 1,
+  onAdvanceCount,
+  stages = [],
   onStop
 }: {
   scenarios: DashboardMap[];
   state: DashboardMap;
   tickResult: DashboardMap;
   ddsEvents: DashboardMap[];
+  mapData: DashboardMap;
   selectedScenario: string;
   setSelectedScenario: (value: string) => void;
   onStart: () => void;
   onTick: () => void;
+  tickBusy: boolean;
+  advanceCount?: number;
+  onAdvanceCount?: (count: number) => void;
+  stages?: SimulationStage[];
   onStop: () => void;
 }) {
   const world = asMap(state.world);
   const effectiveTickResult = Object.keys(tickResult).length ? tickResult : asMap(state.lastTickResult);
-  const roadNetwork = asMap(world.roadNetwork);
+  const roadNetwork = Object.keys(asMap(world.roadNetwork)).length ? asMap(world.roadNetwork) : mapData;
   const nodes = asList(roadNetwork.nodes);
   const edges = asList(roadNetwork.edges);
   const routes = asList(roadNetwork.routes);
@@ -129,159 +143,29 @@ function VirtualTrafficSimulationPanel({
   const finalDecision = asMap(effectiveTickResult.finalDecision);
   const currentTick = asText(state.currentTick ?? effectiveTickResult.tick, "0");
   const running = Boolean(state.running);
+  const arrived = asMap(world.vehicle).missionStatus === "ARRIVED";
   const nodeById = new Map(nodes.map((node) => [asText(node.nodeId), node]));
   const finalRouteId = asText(finalDecision.route ?? world.finalRouteId, "");
   const finalRouteKey = finalRouteId.toLowerCase();
-
-  const clampPercent = (value: unknown, min = 3, max = 97) => Math.max(min, Math.min(max, asNumber(value, 0)));
-
-  const edgeEndpointText = (edge: DashboardMap) => `${asText(edge.fromNodeId)} ${asText(edge.toNodeId)} ${asText(edge.edgeId)} ${asText(edge.label)}`.toLowerCase();
-
-  const hasBoth = (text: string, a: string[], b: string[]) =>
-    a.some((token) => text.includes(token)) && b.some((token) => text.includes(token));
-
-  const edgeMatchesFinalRoute = (edge: DashboardMap) => {
-    if (!finalRouteKey) return false;
-
-    const explicitRouteText = [
-      edge.routeId,
-      edge.routeIds,
-      edge.routes,
-      edge.route,
-      edge.routeName,
-      edge.pathId,
-      edge.edgeId
-    ]
-      .map((item) => asText(item, ""))
-      .join(" ")
-      .toLowerCase();
-
-    if (explicitRouteText.includes(finalRouteKey)) return true;
-
-    const text = edgeEndpointText(edge);
-    if (finalRouteKey.includes("emergency") || finalRouteKey.includes("green_wave") || finalRouteKey.includes("green")) {
-      return (
-        hasBoth(text, ["origin", "passenger", "start"], ["main", "junction"]) ||
-        hasBoth(text, ["main", "junction"], ["emergency", "green"]) ||
-        hasBoth(text, ["emergency", "green"], ["hospital", "destination", "target"])
-      );
-    }
-
-    if (finalRouteKey.includes("elevated") || finalRouteKey.includes("detour")) {
-      return (
-        hasBoth(text, ["origin", "passenger", "start"], ["main", "junction"]) ||
-        hasBoth(text, ["main", "junction"], ["elevated", "detour"]) ||
-        hasBoth(text, ["elevated", "detour"], ["hospital", "destination", "target"])
-      );
-    }
-
-    if (finalRouteKey.includes("main")) {
-      return (
-        hasBoth(text, ["origin", "passenger", "start"], ["main", "junction"]) ||
-        hasBoth(text, ["main", "junction"], ["hospital", "destination", "target"]) ||
-        hasBoth(text, ["main", "junction"], ["school"]) ||
-        hasBoth(text, ["school"], ["hospital", "destination", "target"])
-      );
-    }
-
-    return false;
-  };
-
-  const deviceKind = (device: DashboardMap) => {
-    const type = asText(device.deviceType).toUpperCase();
-    const id = asText(device.deviceId).toUpperCase();
-    if (type.includes("UAV") || id.includes("UAV")) return "uav";
-    if (type.includes("RSU") || id.includes("RSU")) return "rsu";
-    if (type.includes("NEIGHBOR") || id.includes("PEER")) return "peer";
-    return "vehicle";
-  };
-
-  const deviceIcon = (kind: string) => {
-    if (kind === "uav") return "UAV";
-    if (kind === "rsu") return "RSU";
-    if (kind === "peer") return "PEER";
-    return "CAR";
-  };
-
-  const deviceOffset = (device: DashboardMap, index: number) => {
-    const kind = deviceKind(device);
-    const x = asNumber(device.x);
-    const y = asNumber(device.y);
-    const clusterShift = [
-      { dx: -1.2, dy: -1.2 },
-      { dx: 1.2, dy: -1.2 },
-      { dx: 1.2, dy: 1.2 },
-      { dx: -1.2, dy: 1.2 }
-    ][index % 4];
-
-    const nearRight = x > 82;
-    const nearLeft = x < 12;
-
-    const base =
-      kind === "uav"
-        ? { dx: nearRight ? -8 : 0, dy: -9 }
-        : kind === "rsu"
-          ? { dx: -8, dy: 0 }
-          : kind === "peer"
-            ? { dx: nearRight ? -12 : 8, dy: -3 }
-            : { dx: nearRight ? -9 : 0, dy: 8 };
-
-    const destinationCluster = x > 70 && y < 45;
-    const destinationExtra =
-      destinationCluster && kind === "uav"
-        ? { dx: -7, dy: -11 }
-        : destinationCluster && kind === "peer"
-          ? { dx: -9, dy: -2 }
-          : destinationCluster && kind === "vehicle"
-            ? { dx: -4, dy: 11 }
-            : { dx: 0, dy: 0 };
-
-    return {
-      x: clampPercent(x + base.dx + destinationExtra.dx + clusterShift.dx, nearLeft ? 5 : 3, nearRight ? 90 : 97),
-      y: clampPercent(y + base.dy + destinationExtra.dy + clusterShift.dy, 5, 95)
-    };
-  };
-
-  const nodeLabelStyle = (node: DashboardMap) => {
-    const id = asText(node.nodeId).toLowerCase();
-    const label = asText(node.label).toLowerCase();
-    if (id.includes("hospital") || id.includes("destination") || label.includes("hospital")) {
-      return { transform: "translate(-50%, 18px)" };
-    }
-    if (id.includes("elevated") || label.includes("elevated")) {
-      return { transform: "translate(-50%, -30px)" };
-    }
-    if (id.includes("school") || label.includes("school")) {
-      return { transform: "translate(-50%, 20px)" };
-    }
-    return { transform: "translate(-50%, 18px)" };
-  };
-
-  const nodeDisplayLabel = (node: DashboardMap) => {
-    const id = `${asText(node.nodeId)} ${asText(node.label)}`.toLowerCase();
-    if (id.includes("origin") || id.includes("passenger") || id.includes("start")) return "乘客起点";
-    if (id.includes("main") || id.includes("junction")) return "主路路口";
-    if (id.includes("elevated") || id.includes("detour")) return "高架绕行";
-    if (id.includes("school")) return "学校区域";
-    if (id.includes("emergency") || id.includes("green")) return "应急绿波";
-    if (id.includes("hospital") || id.includes("destination") || id.includes("target")) return "医院终点";
-    return asText(node.label);
-  };
-
-  const deviceDisplayId = (device: DashboardMap) => {
-    const raw = asText(device.deviceId).replace("-CQ-", "-").trim();
-    const firstPart = raw.split(/\s+/)[0];
-    return firstPart || raw;
-  };
+  const [previewRoute,setPreviewRoute]=useState("");
+  const simulatedClock = asText(roadNetwork.clockLabel ?? world.clockLabel, "仿真待启动");
+  const trafficSignals = asList(roadNetwork.trafficSignals);
+  const targetName = asText(world.destinationLabel, asText(roadNetwork.destinationLabel,""));
+  const tickEvents = ddsEvents.filter(event => asNumber(event.tick, -1) === Number(currentTick));
+  const tickPublishEvents = tickEvents.filter(event => asText(event.operation).toUpperCase() === "PUBLISH");
+  const tickSubscribeEvents = tickEvents.filter(event => asText(event.operation).toUpperCase() === "SUBSCRIBE");
+  const originPoint = asMap(world.originCoordinates);
+  const hasOrigin = typeof originPoint.lat === "number" && Number.isFinite(originPoint.lat) && typeof originPoint.lng === "number" && Number.isFinite(originPoint.lng);
 
   return (
     <section id="simulation" className="simulationDeck cardPanel">
       <div className="panelHeader">
         <div>
           <span className="eyebrow">Virtual Traffic Simulation</span>
-          <h3>二维虚拟交通协同仿真环境</h3>
+          <h3>西南大学周边虚拟交通协同场景</h3>
         </div>
         <StatusBadge tone={running ? "good" : "warn"}>{running ? `TICK ${currentTick}` : "STOPPED"}</StatusBadge>
+        {running && <StatusBadge tone="good">{simulatedClock} · {trafficSignals.length} 处信号灯运行</StatusBadge>}
       </div>
 
       <div className="simulationControls">
@@ -292,121 +176,36 @@ function VirtualTrafficSimulationPanel({
             </option>
           ))}
         </select>
-        <button onClick={onStart}>启动仿真</button>
-        <button className="ghostButton" onClick={onTick} disabled={!running}>推进 tick</button>
-        <button className="dangerButton" onClick={onStop}>停止</button>
+        <button onClick={onStart} disabled={tickBusy}>启动仿真</button>
+        {onAdvanceCount&&<label className="advanceCountLabel">每次推进<select aria-label="每次推进" value={advanceCount} disabled={tickBusy} onChange={event=>onAdvanceCount(Number(event.target.value))}><option value={10}>10 tick · 答辩演示</option><option value={5}>5 tick · 分段查看</option><option value={1}>1 tick · 逐步讲解</option></select></label>}
+        <button className="ghostButton" onClick={onTick} disabled={!running || tickBusy || arrived}>{tickBusy ? "正在推进…" : arrived ? "已到达终点" : advanceCount===1 ? "手动推进 1 个 tick" : `推进一阶段（${advanceCount} tick）`}</button>
+        <button className="dangerButton" onClick={onStop} disabled={tickBusy}>停止</button>
       </div>
 
+          <article className="sceneTaskSummary"><h4>本次任务 · Tick {currentTick}</h4><strong>{roadNetwork.geographicSource ? asText(asList(roadNetwork.nodes).find(node=>node.nodeId===roadNetwork.originNodeId)?.label,"场景起点") : hasOrigin ? "浏览器定位起点" : "等待起点"} → {targetName || "等待终点"}</strong><p>{asText(world.naturalLanguageTask,"等待任务输入")}</p><small>{simulatedClock} · 交通状态为仿真实验数据</small></article>
       <div className="simulationGrid">
         <div className="topologyCanvas">
-          <svg className="topologySvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="virtual traffic topology">
-            {edges.map((edge) => {
-              const from = nodeById.get(asText(edge.fromNodeId));
-              const to = nodeById.get(asText(edge.toNodeId));
-              if (!from || !to) return null;
-              const congestion = asNumber(edge.congestionLevel);
-              const risk = asNumber(edge.riskScore);
-              const tone = risk > 0.55 ? "danger" : congestion > 0.6 ? "warn" : "normal";
-              return (
-                <line
-                  key={asText(edge.edgeId)}
-                  className={`roadEdgeLine ${tone} ${finalRouteId && !edgeMatchesFinalRoute(edge) ? "nonFinal" : ""}`}
-                  x1={clampPercent(from.x, 0, 100)}
-                  y1={clampPercent(from.y, 0, 100)}
-                  x2={clampPercent(to.x, 0, 100)}
-                  y2={clampPercent(to.y, 0, 100)}
-                  vectorEffect="non-scaling-stroke"
-                >
-                  <title>{`${asText(edge.edgeId)} congestion=${percent(congestion)} risk=${percent(risk)}`}</title>
-                </line>
-              );
-            })}
+          <SimulationTopology nodes={nodes} edges={edges} devices={devices} signals={trafficSignals} routes={routes} routeId={previewRoute || finalRouteId} tick={currentTick} destination={targetName} bounds={roadNetwork.bounds} source={asText(roadNetwork.geographicSource, "")} binding={asText(roadNetwork.destinationBinding, "")} messages={tickEvents} showCommunicationCards={false}/>
 
-            {finalRouteId ? edges.filter(edgeMatchesFinalRoute).map((edge) => {
-              const from = nodeById.get(asText(edge.fromNodeId));
-              const to = nodeById.get(asText(edge.toNodeId));
-              if (!from || !to) return null;
-              return (
-                <line
-                  key={`final-${asText(edge.edgeId)}`}
-                  className="finalRouteLine"
-                  x1={clampPercent(from.x, 0, 100)}
-                  y1={clampPercent(from.y, 0, 100)}
-                  x2={clampPercent(to.x, 0, 100)}
-                  y2={clampPercent(to.y, 0, 100)}
-                  vectorEffect="non-scaling-stroke"
-                >
-                  <title>{`最终路线 ${finalRouteId}: ${asText(edge.edgeId)}`}</title>
-                </line>
-              );
-            }) : null}
-          </svg>
-
-          {nodes.map((node) => (
-            <div
-              key={asText(node.nodeId)}
-              className="roadNode"
-              style={{ left: `${clampPercent(node.x)}%`, top: `${clampPercent(node.y)}%` }}
-              title={`${asText(node.nodeId)} · ${asText(node.label)}`}
-            >
-              <span style={nodeLabelStyle(node)}>{nodeDisplayLabel(node)}</span>
-            </div>
-          ))}
-
-          {devices.map((device, index) => {
-            const kind = deviceKind(device);
-            const position = deviceOffset(device, index);
-            const deviceLabel = deviceDisplayId(device);
-            return (
-              <div
-                key={asText(device.deviceId)}
-                className={`simDevice ${kind} ${position.x > 84 ? "nearRight" : ""} ${position.x < 12 ? "nearLeft" : ""} ${position.y < 12 ? "nearTop" : ""} ${position.y > 88 ? "nearBottom" : ""}`}
-                style={{ left: `${position.x}%`, top: `${position.y}%` }}
-                title={`${asText(device.deviceId)} · ${asText(device.deviceType)} · ${asText(device.status)} · tick ${currentTick}`}
-              >
-                <span className="deviceIcon">{deviceIcon(kind)}</span>
-                <span className="deviceLabel">{deviceLabel}</span>
-              </div>
-            );
-          })}
         </div>
 
-        <div className="simulationSide">
-          <article>
-            <h4>当前自然语言任务</h4>
-            <p>{asText(world.naturalLanguageTask, "启动场景后显示任务意图")}</p>
-          </article>
-          <article>
-            <h4>候选路线</h4>
-            {routes.map((route) => (
-              <div key={asText(route.routeId)} className={`routeStat ${asText(route.routeId).toLowerCase() === finalRouteKey ? "active" : ""}`}>
-                <strong>{asText(route.routeId)}</strong>
-                <span>拥堵 {percent(route.congestionLevel)} / 风险 {percent(route.riskScore)} / {asText(route.estimatedMinutes)} min</span>
-              </div>
-            ))}
-          </article>
-          <article>
-            <h4>最终路线</h4>
-            <strong>{asText(finalDecision.route ?? world.finalRouteId, "等待 tick")}</strong>
-            <p>{short(finalDecision.explanation ?? world.finalExplanation, 180)}</p>
-          </article>
+        <div className="simulationSide defenseSide">
+
+          <TickTopicFlow events={ddsEvents} currentTick={Number(currentTick)} stages={stages}/>
         </div>
       </div>
 
+      <section className="sceneCommunicationProcess" aria-label="沿途系统运行过程">
+        <h4>沿途系统运行 · Tick {currentTick}</h4>
+        <div><article><strong>1 感知与消息</strong><p>本 tick 发布 {tickPublishEvents.length} 条、投递 {tickSubscribeEvents.length} 条；车载、无人机和路侧单元交换道路证据。</p></article><article><strong>2 协同建议</strong><p>{resultAdvice.length} 条设备证据，{coordinationAdvice.length} 条协同建议。</p></article><article><strong>3 冲突与路线评估</strong><p>{asText(conflict.conflictType,"等待运行")} · {conflict.whetherReplanningTriggered ? "已触发重规划" : "本 tick 未触发重规划"}</p></article><article><strong>4 沿路执行</strong><p>路线 {asText(finalDecision.route ?? world.finalRouteId,"等待决策")} · 累计行驶 {Math.round(asNumber(asMap(world.vehicle).totalTravelMeters))} 米 · {asText(asMap(world.vehicle).missionStatus,"尚未开始")}</p></article></div>
+        <small>右侧汇总本阶段全部 tick 的实际 Topic 和投递；历史阶段与单 tick 均使用当时消息路况，不改变当前地图。车辆位置消息区分决策前感知和决策后执行。</small>
+      </section>
+      <article className="sceneDecisionSummary"><h4>本 tick 路线决策说明</h4><p>{asText(finalDecision.explanation ?? world.finalExplanation,"推进 tick 后，展示设备证据如何影响路线决策。")}</p></article>
+      <details className="sceneExpertDetails"><summary>展开答辩追问资料：设备建议、候选路线、信号灯与 baseline 评估</summary>
       <div className="simulationEvidenceGrid">
-        <article>
-          <h4>DDS 消息时间线</h4>
-          <div className="compactTimeline">
-            {ddsEvents.slice(-8).map((event, index) => (
-              <div key={`${asText(event.topic)}-${index}`}>
-                <span>{asText(event.topic)}</span>
-                <strong>{asText(event.sourceId)}</strong>
-                <small>{short(asMap(event.payload).explanation ?? asMap(event.payload).missionStatus ?? asMap(event.payload).road_event, 90)}</small>
-              </div>
-            ))}
-          </div>
-        </article>
-        <article>
+        <article><h4>路口信号灯状态</h4>{trafficSignals.map(signal => <div className="signalStatusRow" key={asText(signal.signalId)}><span>{asText(signal.intersectionName)}</span><strong>{asText(signal.phase)}</strong><small>{asText(signal.secondsRemaining)} 秒后切换</small></div>)}<p>每 tick = 5 秒；30 秒绿、5 秒黄、25 秒红，路口错峰运行。均为实验设定。</p></article>
+        <article><h4>候选路线预览</h4><button className="ghostButton" onClick={()=>setPreviewRoute("")}>跟随当前决策</button>{routes.map(route=><div className={`routeStat ${asText(route.routeId).toLowerCase()===finalRouteKey?"active":""}`} key={asText(route.routeId)}><button className="ghostButton" onClick={()=>setPreviewRoute(asText(route.routeId))}>{asText(route.label,asText(route.routeId))}</button><span>拥堵 {percent(route.congestionLevel)} / 风险 {percent(route.riskScore)} / {asText(route.estimatedMinutes)} min</span></div>)}</article>
+        <article className="tickAdviceArticle">
           <h4>决策 Agent：路线规划与设备协同建议</h4>
           <p className="simulationHint">
             Agent 读取 DDS/DSL 数据，动态评估风险、拥堵、队列和置信度，然后规划路线并向目标无人设备发布协同建议。
@@ -455,6 +254,7 @@ function VirtualTrafficSimulationPanel({
           <p>{short(conflict.decisionReason, 180)}</p>
         </article>
       </div>
+      </details>
     </section>
   );
 }
@@ -522,13 +322,14 @@ function RuntimeCollaborationPanel({
   );
 }
 
-export function WorkbenchPage({ view = "task" }: { view?: "task" | "experiments" }) {
+export function WorkbenchPage({ view = "task" }: { view?: "task" | "simulation" | "experiments" }) {
   const planResult = useAppStore((state) => state.planResult);
   const loading = useAppStore((state) => state.loading);
   const executing = useAppStore((state) => state.executing);
   const preferences = useAppStore((state) => state.preferences);
   const setInputText = useAppStore((state) => state.setInputText);
   const analyzeAndPlan = useAppStore((state) => state.analyzeAndPlan);
+  const inputText = useAppStore((state) => state.inputText);
   const executePlan = useAppStore((state) => state.executePlan);
   const pauseMission = useAppStore((state) => state.pauseMission);
   const resumeMission = useAppStore((state) => state.resumeMission);
@@ -539,10 +340,19 @@ export function WorkbenchPage({ view = "task" }: { view?: "task" | "experiments"
   const [voiceMessage, setVoiceMessage] = useState("可直接口述任务。");
   const [scenarios, setScenarios] = useState<DashboardMap[]>([]);
   const [simulationScenarios, setSimulationScenarios] = useState<DashboardMap[]>([]);
-  const [selectedSimulationScenario, setSelectedSimulationScenario] = useState("hospital-emergency");
+  const [selectedSimulationScenario, setSelectedSimulationScenario] = useState("beibei-district");
   const [simulationState, setSimulationState] = useState<DashboardMap>({});
+  const [autoRun,setAutoRun]=useState(false);
+  const [advanceCount,setAdvanceCount]=useState(10);
+  const [simulationStages,setSimulationStages]=useState<SimulationStage[]>([]);
+  const stageSequence=useRef(0);
+  const committedTick=useRef(0);
+  useEffect(()=>{committedTick.current=Number(simulationState.currentTick??0);},[simulationState.currentTick]);
   const [simulationTick, setSimulationTick] = useState<DashboardMap>({});
   const [simulationDdsEvents, setSimulationDdsEvents] = useState<DashboardMap[]>([]);
+  const [simulationTickBusy, setSimulationTickBusy] = useState(false);
+  const [beibeiMap, setBeibeiMap] = useState<DashboardMap>({});
+  const simulationBusy = useRef(false);
   const [runtimeProfile, setRuntimeProfile] = useState<DashboardMap>({});
   const [runtimeTopics, setRuntimeTopics] = useState<DashboardMap[]>([]);
   const [runtimeResult, setRuntimeResult] = useState<DashboardMap>({});
@@ -565,7 +375,7 @@ export function WorkbenchPage({ view = "task" }: { view?: "task" | "experiments"
       const items = data.scenarios ?? [];
       setSimulationScenarios(items);
       if (items.length && !selectedSimulationScenario) {
-        setSelectedSimulationScenario(asText(items[0].scenarioId, "hospital-emergency"));
+        setSelectedSimulationScenario(asText(items[0].scenarioId, "beibei-district"));
       }
     }).catch(() => setSimulationScenarios([]));
     backend.simulationState().then((data) => {
@@ -575,6 +385,14 @@ export function WorkbenchPage({ view = "task" }: { view?: "task" | "experiments"
     backend.runtimeProfile().then((data) => setRuntimeProfile(data)).catch(() => setRuntimeProfile({}));
     backend.runtimeTopics().then((data) => setRuntimeTopics(data.topics ?? [])).catch(() => setRuntimeTopics([]));
   }, [view, planResult?.missionId, selectedSimulationScenario]);
+
+  useEffect(() => {
+    if (view !== "task" && view !== "simulation") return;
+    setSelectedSimulationScenario("beibei-district");
+    backend.simulationEnvironment().then(setBeibeiMap).catch(error=>setExperimentError(`校园环境加载失败：${error instanceof Error?error.message:String(error)}`));
+    backend.listSimulationScenarios().then(data => setSimulationScenarios(data.scenarios ?? [])).catch(() => setSimulationScenarios([]));
+    backend.simulationState().then(data => { setSimulationState(data); setSimulationDdsEvents(asList(data.recentDdsMessages)); if(view==="simulation"){const task=asText(asMap(data.world).naturalLanguageTask,"");if(task)setInputText(task);} }).catch(() => undefined);
+  }, [view]);
 
   const startVoiceInput = async () => {
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -639,20 +457,109 @@ export function WorkbenchPage({ view = "task" }: { view?: "task" | "experiments"
     setSimulationDdsEvents(events.events ?? asList(state.recentDdsMessages));
   };
 
-  const startSimulation = async () => {
-    const state = await backend.startSimulation(selectedSimulationScenario || "hospital-emergency");
-    setSimulationState(state);
-    setSimulationTick(asMap(state.lastTickResult));
-    setSimulationDdsEvents(asList(state.recentDdsMessages));
+  const startSimulation = async (missionIntent = inputText, dslContract = "", structuredContract?: Record<string, unknown>, origin?: { lat: number; lng: number; accuracy?: number }, destination?: { label: string; lat: number; lng: number }) => {
+    if (simulationBusy.current) return;
+    setAutoRun(false);
+    simulationBusy.current = true;
+    try {
+      const started = await backend.startSimulation(selectedSimulationScenario || "beibei-district", missionIntent || undefined, dslContract, structuredContract, origin, destination);
+      if (started.ok === false) throw new Error(asText(started.reason ?? started.message, "场景启动失败"));
+      setSimulationState(started);
+      committedTick.current=Number(started.currentTick??0);
+      setSimulationStages([]);
+      stageSequence.current=0;
+      setSimulationTick({});
+      setSimulationDdsEvents(asList(started.recentDdsMessages));
+    } finally { simulationBusy.current = false; }
   };
 
-  const tickSimulation = async () => {
-    const result = await backend.tickSimulation();
-    setSimulationTick(result);
-    await refreshSimulation();
+  const submitMissionToScenario = async () => {
+    setSimulationState({ world: { naturalLanguageTask: inputText } });
+    setSimulationTick({});
+    setSimulationDdsEvents([]);
+    const origin = await readCurrentLocation();
+    await analyzeAndPlan(origin);
+    const planned = useAppStore.getState().planResult;
+    if (!planned || planned.originalInput !== inputText) throw new Error("任务规划未成功，场景未启动。");
+    const targetLabel = asText(asMap(planned.structuredDsl).target,asText(planned.mapOverlay?.destination?.label, ""));
+    const destination = typeof planned.mapOverlay?.destination?.lat === "number" && typeof planned.mapOverlay?.destination?.lng === "number"
+      ? { label: targetLabel, lat: planned.mapOverlay.destination.lat, lng: planned.mapOverlay.destination.lng }
+      : undefined;
+    await startSimulation(inputText, planned.dslPreview, planned.structuredDsl, origin, destination);
+    return origin;
   };
+
+  const readCurrentLocation = async (): Promise<{ lat: number; lng: number; accuracy?: number }> => {
+    let browserError = "";
+    if (window.isSecureContext && navigator.geolocation) {
+      try {
+        return await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(
+          position => resolve({ lat: position.coords.latitude, lng: position.coords.longitude, accuracy: position.coords.accuracy }),
+          error => reject(new Error(error.code === error.PERMISSION_DENIED ? "浏览器拒绝定位" : error.code === error.POSITION_UNAVAILABLE ? "设备未提供定位坐标" : "浏览器定位超时")),
+          { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 }
+        ));
+      } catch (error) { browserError = error instanceof Error ? error.message : String(error); }
+    } else browserError = !window.isSecureContext ? "当前页面不是安全上下文" : "浏览器没有定位接口";
+
+    throw new Error(browserError);
+  };
+
+  const tickSimulation = async (count = 1) => {
+    if (simulationBusy.current) return;
+    simulationBusy.current = true;
+    setSimulationTickBusy(true);
+    const stageId=++stageSequence.current;
+    setSimulationStages(previous=>[...previous.slice(-11),{id:stageId,fromTick:committedTick.current+1,toTick:committedTick.current,requestedCount:count,status:'RUNNING',frames:[]}]);
+    try {
+      let result: DashboardMap | undefined;
+      for(let step=0;step<count;step++) {
+        result = await backend.tickSimulation();
+        if (result.ok === false) throw new Error(asText(result.reason ?? result.message, "tick 推进失败"));
+        const committed = result;
+        committedTick.current=Number(committed.tick);
+        const frameWorld=asMap(committed.worldState??committed.world);
+        const frameEvents=asList(committed.ddsMessages??committed.ddsEvents).filter(event=>Number(event.tick)===Number(committed.tick));
+        setSimulationStages(previous=>previous.map(stage=>stage.id===stageId?{...stage,fromTick:stage.frames.length?stage.fromTick:Number(committed.tick),toTick:Number(committed.tick),frames:[...stage.frames,{tick:Number(committed.tick),events:frameEvents,roadNetwork:asMap(frameWorld.roadNetwork),decision:asMap(committed.finalDecision),conflict:asMap(committed.conflictResolution)}]}:stage));
+        setSimulationTick(committed);
+        setSimulationState(previous => ({ ...previous, currentTick: committed.tick, world: committed.worldState ?? committed.world, lastTickResult: committed, receivedDdsSamples:committed.receivedDdsSamples ?? previous.receivedDdsSamples, subscribedTopics:committed.subscribedTopics ?? previous.subscribedTopics }));
+        setSimulationDdsEvents(previous=>{
+          const incoming=asList(committed.ddsEvents ?? committed.ddsMessages);
+          const replaced=new Set(incoming.map(event=>Number(event.tick)));
+          return [...previous.filter(event=>!replaced.has(Number(event.tick))),...incoming];
+        });
+        if(asMap(asMap(committed.worldState ?? committed.world).vehicle).missionStatus==="ARRIVED")break;
+      }
+      const arrived=asMap(asMap(result?.worldState??result?.world).vehicle).missionStatus==='ARRIVED';
+      setSimulationStages(previous=>previous.map(stage=>stage.id===stageId?{...stage,status:arrived?'ARRIVED':'COMPLETED'}:stage));
+      return result;
+    } catch(error) {
+      setSimulationStages(previous=>previous.map(stage=>stage.id===stageId?{...stage,status:'FAILED',error:error instanceof Error?error.message:String(error)}:stage));
+      throw error;
+    } finally {
+      simulationBusy.current = false;
+      setSimulationTickBusy(false);
+    }
+  };
+
+  useEffect(()=>{
+    if(view!=="simulation"){if(autoRun)setAutoRun(false);return;}
+    if(!autoRun)return;
+    let active=true;
+    let timer:ReturnType<typeof setTimeout>|undefined;
+    const step=async()=>{
+      if(!active)return;
+      try {
+        const result=await tickSimulation();
+        if(!active)return;
+        if(asMap(asMap(result?.worldState).vehicle).missionStatus==="ARRIVED"){setAutoRun(false);return;}
+        timer=setTimeout(step,600);
+      } catch(error){setExperimentError(error instanceof Error?error.message:String(error));setAutoRun(false);}
+    };
+    void step();return ()=>{active=false;if(timer)clearTimeout(timer);};
+  },[autoRun,view]);
 
   const stopSimulation = async () => {
+    setAutoRun(false);
     await backend.stopSimulation();
     await refreshSimulation();
   };
@@ -667,22 +574,42 @@ export function WorkbenchPage({ view = "task" }: { view?: "task" | "experiments"
     }
   };
 
-  if (view === "task") return <VehicleCockpit onVoice={startVoiceInput} voiceState={voiceState} voiceMessage={voiceMessage} />;
+  if (view === "task") return <div className="stackPage defenseWorkbench">
+    <header className="engineeringHeading"><span className="eyebrow">Z-LINK / 任务工作台</span><h1>任务工作台</h1><p>输入目的地和通行偏好，以当前位置为起点生成行程并启动协同任务。详细场景请打开顶部“虚拟场景”页。</p></header>
+    <VehicleCockpit onVoice={startVoiceInput} voiceState={voiceState} voiceMessage={voiceMessage} onTaskSubmit={async () => { try { return await submitMissionToScenario(); } catch (error) { setExperimentError(error instanceof Error ? error.message : String(error)); } }} />
+    <JsonInspector className="cardPanel" title="DSL 任务契约与 IDL/DDS Topic 证据" value={{dsl:planResult?.dslPreview,contract:asMap(planResult?.dashboardTrace).dslTaskContract??planResult?.structuredDsl,publishTopics:planResult?.publishTopics,subscribeTopics:planResult?.subscribeTopics,simulationDdsMessages:simulationDdsEvents}}/>
+    {experimentError && <p role="alert" className="sourceNote">场景操作失败：{experimentError}</p>}
+  </div>;
+  if (view === "simulation") return <div className="stackPage sceneWorkbench">
+    <header className="engineeringHeading"><span className="eyebrow">Z-LINK / VIRTUAL DISTRICT</span><h1>北碚区虚拟协同场景</h1><p>以西南大学、天生丽街和吾悦广场为地点锚点，沿真实道路连接建立校园周边仿真。每次手动推进 tick，更新模拟路况、灯态、设备与 DDS 证据。</p></header>
+    {!simulationState.running && <section className="cardPanel sceneIdle"><h2>场景尚未运行</h2><p>下方已载入西南大学周边真实道路拓扑。点击“启动仿真”运行校园场景实验；无需浏览器定位。启动后保持 tick 0，手动推进后更新交通状态与 DDS 证据。</p></section>}
+    {experimentError && <p role="alert" className="sourceNote">场景运行失败：{experimentError}</p>}
+    <form className="cardPanel sceneMissionInput" onSubmit={event=>{event.preventDefault();runAction(()=>startSimulation(inputText));}}>
+      <label htmlFor="scene-mission">输入场景任务（自动识别起点和终点）</label>
+      <textarea id="scene-mission" aria-label="场景任务" value={inputText} disabled={autoRun||simulationTickBusy} onChange={event=>setInputText(event.target.value)} placeholder="例如：从天生丽街到吾悦广场，优先安全，让无人机和路侧单元协同"/>
+      <div className="commandBar"><button type="submit" disabled={autoRun||simulationTickBusy||!inputText.trim()}>识别任务并载入场景</button><button type="button" className="ghostButton" disabled={autoRun||simulationTickBusy} onClick={()=>setInputText("从西南大学到吾悦广场，遇到拥堵请无人机和路侧单元协同")}>填入校园示例任务</button><button type="button" disabled={!simulationState.running||simulationTickBusy&&!autoRun} onClick={()=>setAutoRun(value=>!value)}>{autoRun?"暂停连续运行":"连续运行"}</button></div>
+      <small>独立场景文件：swu-neighborhood.json。可识别地点：西南大学、天生丽街、吾悦广场；超出文件范围会报错。载入后停在 tick 0；默认每次推进 10 tick（50 秒仿真时间），减少点击。每个 tick 都执行协同并保留消息，到达后提前停止；也可点击连续运行。</small>
+    </form>
+    <VirtualTrafficSimulationPanel scenarios={simulationScenarios.filter(s=>s.scenarioId==="beibei-district")} state={simulationState} tickResult={simulationTick} ddsEvents={simulationDdsEvents} mapData={beibeiMap} selectedScenario={selectedSimulationScenario} setSelectedScenario={setSelectedSimulationScenario} onStart={() => runAction(() => startSimulation(inputText))} onTick={() => runAction(()=>tickSimulation(advanceCount))} advanceCount={advanceCount} onAdvanceCount={setAdvanceCount} stages={simulationStages} tickBusy={simulationTickBusy||autoRun} onStop={() => runAction(stopSimulation)} />
+    <JsonInspector className="cardPanel" title="当前任务的 DSL、IDL 与消息记录" value={{intent:asMap(simulationState.world).naturalLanguageTask,ddsMessages:simulationDdsEvents}}/>
+  </div>;
   return <div className="stackPage engineeringExperiments">
     <header className="engineeringHeading"><span className="eyebrow">ENGINEERING / VALIDATION</span><h1>实验与评估</h1><p>对照 baseline、观察故障后的重规划，再检查策略优化结果。实验结果按当前后端响应展示。</p></header>
     {experimentError && <p role="alert" className="sourceNote">实验失败：{experimentError}</p>}
     <PolicyPage />
     <details className="cardPanel technicalDetails"><summary>场景库：载入场景并生成方案</summary><div className="scenarioGrid">{scenarios.map(scenario => <ScenarioCard key={asText(scenario.scenarioId)} scenario={scenario} onRun={s => runAction(() => runScenario(s))} />)}</div>{!scenarios.length && <p>未获取到场景库。</p>}</details>
-    <details className="cardPanel technicalDetails"><summary>动态实验：虚拟交通与本地 TCP 协同</summary><p className="sourceNote">虚拟交通与本地 runtime 是独立实验；runtime 使用内置任务，不是上方用户任务的实际设备执行。固定演示评估值不作为实测结论。</p>
+    <details className="cardPanel technicalDetails"><summary>动态实验：虚拟交通与本地 TCP 协同</summary><p className="sourceNote">场景为二维本机仿真；当前任务契约通过虚拟 DDS Topic 发布，设备状态、建议、冲突处理和路线决策由仿真服务产生，不代表真实设备接入。</p>
       <VirtualTrafficSimulationPanel
         scenarios={simulationScenarios}
         state={simulationState}
         tickResult={simulationTick}
         ddsEvents={simulationDdsEvents}
+        mapData={beibeiMap}
         selectedScenario={selectedSimulationScenario}
         setSelectedScenario={setSelectedSimulationScenario}
-        onStart={() => runAction(startSimulation)}
+        onStart={() => runAction(() => startSimulation(inputText))}
         onTick={() => runAction(tickSimulation)}
+        tickBusy={simulationTickBusy}
         onStop={() => runAction(stopSimulation)}
       />
 

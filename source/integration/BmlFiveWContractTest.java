@@ -1,6 +1,8 @@
 package integration;
 
 import agent.MissionDslModel;
+import agent.DdsCommunicationService;
+import agent.QosPolicyModel;
 
 import java.nio.file.Files;
 import java.nio.file.Paths;
@@ -19,6 +21,8 @@ public class BmlFiveWContractTest {
     public static void main(String[] args) throws Exception {
         testFiveWParsedFromUtterance();
         testFiveWSurfacesInContractMap();
+        testLiveLocationOverridesDefaultOrigin();
+        testPublishedDdsEvidenceCarriesLiveOrigin();
         testSchemaDeclaresStructuredWhatAndWhen();
         System.out.println("[PASS] BML 5W contract test passed.");
     }
@@ -44,6 +48,34 @@ public class BmlFiveWContractTest {
         require(contract.containsKey("timeLimitMinutes"), "contract carries the structured When");
         require(contract.containsKey("safetyPreference"), "contract carries the structured Why");
         require(contract.get("fiveW") instanceof Map, "contract carries the 5W block");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void testLiveLocationOverridesDefaultOrigin() {
+        Map<String, Object> coordinates = new java.util.LinkedHashMap<String, Object>();
+        coordinates.put("latitude", 29.8123);
+        coordinates.put("longitude", 106.4012);
+        Map<String, Object> contract = MissionDslModel.fromText(
+            "我要去西南大学附属医院，避开拥堵", "MSN-GPS-001", "浏览器实时定位", coordinates).toMap();
+        require("浏览器实时定位".equals(contract.get("source")), "live location replaces the default sample origin in the DSL contract");
+        require(coordinates.equals(contract.get("sourceCoordinates")), "DSL contract exposes live latitude and longitude");
+        Map<String, Object> routeRequirement = (Map<String, Object>) contract.get("routeRequirement");
+        require(coordinates.equals(routeRequirement.get("sourceCoordinates")), "route requirement carries live source coordinates");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void testPublishedDdsEvidenceCarriesLiveOrigin() {
+        Map<String, Object> coordinates = new java.util.LinkedHashMap<String, Object>();
+        coordinates.put("latitude", 29.8123);
+        coordinates.put("longitude", 106.4012);
+        Map<String, Object> contract = MissionDslModel.fromText(
+            "我要去西南大学附属医院", "MSN-DDS-GPS-001", "浏览器实时定位", coordinates).toMap();
+        Map<String, Object> event = DdsCommunicationService.getInstance().publish(
+            "MSN-DDS-GPS-001", "cabin/passenger/intent.dsl", contract,
+            QosPolicyModel.create("cabin/passenger/intent.dsl", true, "live location contract"));
+        Map<String, Object> payload = (Map<String, Object>) event.get("payload");
+        require(payload != null && coordinates.equals(payload.get("sourceCoordinates")),
+            "published DDS payload includes live origin coordinates");
     }
 
     private static void testSchemaDeclaresStructuredWhatAndWhen() throws Exception {

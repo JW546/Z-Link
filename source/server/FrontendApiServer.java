@@ -49,6 +49,7 @@ import simulation.VirtualTrafficSimulationService;
 import utils.AmapRealAPI;
 
 public class FrontendApiServer {
+    private static String serviceRole="monolith";
     private static final Gson GSON = new Gson();
     private static final List<Map<String, Object>> MISSIONS = new ArrayList<Map<String, Object>>();
     private static final List<Map<String, Object>> DEVICES = new ArrayList<Map<String, Object>>();
@@ -84,8 +85,12 @@ public class FrontendApiServer {
 
     public static void main(String[] args) throws IOException {
         int port = args.length > 0 ? Integer.parseInt(args[0]) : 8080;
-        HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
+        serviceRole=args.length>1?args[1]:"monolith";
+        if(!serviceRole.equals("monolith"))ServiceRouting.serviceName(serviceRole);
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1",port), 0);
+        server.createContext("/api/navigation/route", withCors(FrontendApiServer::navigationRoute));
         server.createContext("/api/health", withCors(FrontendApiServer::health));
+        server.createContext("/api/modules/",withCors(FrontendApiServer::moduleRequest));
         server.createContext("/api/auth/login", withCors(FrontendApiServer::login));
         server.createContext("/api/auth/logout", withCors(FrontendApiServer::logout));
         server.createContext("/api/capabilities", withCors(FrontendApiServer::listCapabilities));
@@ -109,6 +114,7 @@ public class FrontendApiServer {
         server.createContext("/api/agent/history/clear", withCors(FrontendApiServer::agentHistoryClear));
         server.createContext("/api/agent/dashboard", withCors(FrontendApiServer::agentDashboard));
         server.createContext("/api/agent/report", withCors(FrontendApiServer::agentReport));
+        server.createContext("/api/simulation/environment", withCors(FrontendApiServer::simulationEnvironment));
         server.createContext("/api/simulation/scenarios", withCors(FrontendApiServer::simulationScenarios));
         server.createContext("/api/simulation/start", withCors(FrontendApiServer::simulationStart));
         server.createContext("/api/simulation/tick", withCors(FrontendApiServer::simulationTick));
@@ -125,8 +131,11 @@ public class FrontendApiServer {
         server.createContext("/api/topic/action", withCors(FrontendApiServer::topicAction));
         server.createContext("/api/missions", withCors(FrontendApiServer::listMissions));
         server.createContext("/api/devices", withCors(FrontendApiServer::listDevices));
+        if(serviceRole.equals("simulation"))System.setProperty("zlink.remote.modules","true");
+        TrafficGovernance.initialize();
         server.setExecutor(Executors.newCachedThreadPool());
         server.start();
+        utils.NacosRegistration.startIfConfigured(port,serviceRole.equals("monolith")?"zlink-intent-collaboration":ServiceRouting.serviceName(serviceRole));
         System.out.println("[FrontendApiServer] listening on http://localhost:" + port + "/api");
     }
 
@@ -139,21 +148,49 @@ public class FrontendApiServer {
                 exchange.sendResponseHeaders(204, -1);
                 return;
             }
-            try {
+            try (RequestTracing tracing=RequestTracing.entry(exchange)) {
+              com.alibaba.csp.sentinel.Entry resource=null;
+              try {
+                String path=exchange.getRequestURI().getPath();
+                if(!path.equals("/api/health"))resource=TrafficGovernance.enter(exchange.getRequestMethod()+" "+path);
+                if(!serviceRole.equals("monolith")&&!path.equals("/api/health")){
+                    String owner=ServiceRouting.owner(path);
+                    if(serviceRole.equals("gateway")&&!owner.equals("gateway")){
+                        ServiceRouting.forward(exchange,System.getenv("NACOS_SERVER_ADDR"),owner);return;
+                    }
+                    if(!serviceRole.equals("gateway")&&!serviceRole.equals(owner)){
+                        sendJson(exchange,404,error("Endpoint does not belong to service "+serviceRole));return;
+                    }
+                }
                 handler.handle(exchange);
-            } catch (IllegalArgumentException ex) {
+              } catch(com.alibaba.csp.sentinel.slots.block.BlockException blocked){
+                exchange.getResponseHeaders().set("Retry-After","1");sendJson(exchange,429,Map.of("ok",false,"stage","SENTINEL_FLOW_CONTROL","reason","请求过于频繁，请稍后重试。"));
+              } catch (IllegalArgumentException ex) {
                 sendJson(exchange, 400, error(ex.getMessage()));
             } catch (Exception ex) {
+                tracing.error(ex);if(resource!=null)TrafficGovernance.failed(ex,resource);
                 sendJson(exchange, 500, error(ex.getMessage()));
+            } finally {if(resource!=null)resource.exit();tracing.status(exchange.getResponseCode());}
             }
         };
     }
 
+    private static void moduleRequest(HttpExchange exchange)throws IOException{
+        String path=exchange.getRequestURI().getPath();String[] pieces=path.split("/");
+        if(pieces.length!=5||!ModuleServices.ROLES.contains(pieces[3])){sendJson(exchange,404,error("Unknown module endpoint"));return;}
+        requireMethod(exchange,ModuleServices.readOnly(pieces[3],pieces[4])?"GET":"POST");
+        sendJson(exchange,200,ModuleServices.handle(pieces[3],pieces[4],"GET".equals(exchange.getRequestMethod())?new JsonObject():requestJson(exchange)));
+    }
     private static void health(HttpExchange exchange) throws IOException {
         requireMethod(exchange, "GET");
         Map<String, Object> response = new LinkedHashMap<String, Object>();
         response.put("ok", true);
         response.put("service", "drone-intent-java-api");
+        response.put("governance",TrafficGovernance.status());
+        response.put("skywalkingAgent",java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments().stream().anyMatch(a->a.startsWith("-javaagent:")&&a.contains("skywalking")));
+        response.put("serviceRole", serviceRole);
+        response.put("instancePort", exchange.getLocalAddress().getPort());
+        response.put("pid", ProcessHandle.current().pid());
         response.put("timestamp", System.currentTimeMillis());
         response.put("message", "前后端 API 已融合，支持自然语言识别、Agent 规划、DDS 主题和设备动作。");
         DeepSeekConfig llm = new DeepSeekConfig();
@@ -276,10 +313,14 @@ public class FrontendApiServer {
 
     private static void generatePlan(HttpExchange exchange) throws IOException {
         requireMethod(exchange, "POST");
-        String text = requestText(exchange);
+        JsonObject request = requestJson(exchange);
+        String text = requiredString(request, "text");
+        Map<String, Object> liveOrigin = readOrigin(request);
+        String originLabel = liveOrigin == null ? null : "浏览器实时定位";
+        String originCoords = liveOrigin == null ? null : liveOrigin.get("longitude") + "," + liveOrigin.get("latitude");
         String missionId = "MSN-" + System.currentTimeMillis();
 
-        Map<String, Object> apiPlan = API_FACADE.generatePlan(text, missionId);
+        Map<String, Object> apiPlan = API_FACADE.generatePlan(text, missionId, originLabel, liveOrigin);
         @SuppressWarnings("unchecked")
         Map<String, Object> collaboration = (Map<String, Object>) apiPlan.get("collaboration");
         @SuppressWarnings("unchecked")
@@ -291,7 +332,7 @@ public class FrontendApiServer {
         List<Map<String, Object>> publishTopics = passengerPublishTopics(missionId, finalDecision);
 
         Map<String, Object> response = new LinkedHashMap<String, Object>();
-        PipelineArtifacts artifacts = runOriginalPipeline(text, missionId);
+        PipelineArtifacts artifacts = runOriginalPipeline(text, missionId, originLabel, originCoords);
         response.put("missionId", missionId);
         response.put("planNarrative", "Agent 已将乘客自然语言意图转换为车端自治协同任务，并完成 DDS/IDL 订阅发布映射。");
         response.put("agentNarrative", agentNarrative(text) + " 车辆作为决策主体，订阅后车、无人机、路口与合规广域态势建议；合规广域链路只做态势融合，不下发任务。");
@@ -311,7 +352,7 @@ public class FrontendApiServer {
         response.put("publishTopics", publishTopics);
         response.put("kpis", collaboration.get("experimentMetrics"));
         response.put("linkStrategy", linkStrategy("DDS over C-V2X / Ad Hoc Mesh", "5G-A 专网 / DDS Router / 合规低轨卫星互联网预留接口", "本地自治优先，合规广域链路只提供态势同步，不进行远程派单"));
-        response.put("mapOverlay", mapOverlay(text));
+        response.put("mapOverlay", mapOverlay(text, liveOrigin));
         response.put("collaboration", collaboration);
         response.put("platformPlan", platformPlan);
         response.put("structuredDsl", platformPlan.get("structuredDsl"));
@@ -329,6 +370,20 @@ public class FrontendApiServer {
         MISSIONS.add(0, mission(missionId, text, "pending", summarizeIntent(text)));
         PLATFORM_PLANS.put(missionId, platformPlan);
         sendJson(exchange, 200, response);
+    }
+
+    private static Map<String, Object> readOrigin(JsonObject request) {
+        if (request == null || !request.has("origin") || !request.get("origin").isJsonObject()) return null;
+        JsonObject value = request.getAsJsonObject("origin");
+        if (!value.has("lat") || !value.has("lng")) return null;
+        double lat = value.get("lat").getAsDouble();
+        double lng = value.get("lng").getAsDouble();
+        if (!Double.isFinite(lat) || !Double.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+        Map<String, Object> origin = new LinkedHashMap<String, Object>();
+        origin.put("latitude", lat);
+        origin.put("longitude", lng);
+        if (value.has("accuracy") && value.get("accuracy").isJsonPrimitive()) origin.put("accuracyMeters", value.get("accuracy").getAsDouble());
+        return origin;
     }
 
     @SuppressWarnings("unchecked")
@@ -666,11 +721,37 @@ public class FrontendApiServer {
         sendJson(exchange, 200, response);
     }
 
+    private static void navigationRoute(HttpExchange exchange) throws IOException {
+        requireMethod(exchange, "POST");
+        JsonObject body=requestJson(exchange);
+        JsonObject origin=body.getAsJsonObject("origin");
+        if(origin==null || !origin.has("lng") || !origin.has("lat")) {
+            Map<String,Object> error=new LinkedHashMap<>();error.put("ok",false);error.put("reason","缺少本次浏览器起点");sendJson(exchange,400,error);return;
+        }
+        Map<String,Object> result=new utils.NavigationService().route(origin.get("lng").getAsDouble(),origin.get("lat").getAsDouble(),requiredString(body,"destination"));
+        sendJson(exchange,200,result);
+    }
+
+    private static void simulationEnvironment(HttpExchange exchange) throws IOException {
+        requireMethod(exchange,"GET");
+        sendJson(exchange,200,simulation.VirtualRoadNetwork.swuNeighborhood(.72,.35).toMap());
+    }
+
     private static void simulationStart(HttpExchange exchange) throws IOException {
         requireMethod(exchange, "POST");
         JsonObject body = requestJson(exchange);
         String scenarioId = body.has("scenarioId") ? body.get("scenarioId").getAsString() : "hospital-emergency";
-        Map<String, Object> response = TRAFFIC_SIMULATION.start(scenarioId);
+        String missionIntent = body.has("missionIntent") && !body.get("missionIntent").isJsonNull()
+            ? body.get("missionIntent").getAsString() : null;
+        String dslContract = body.has("dslContract") && !body.get("dslContract").isJsonNull()
+            ? body.get("dslContract").getAsString() : "";
+        Object structuredContract = body.has("structuredContract") && body.get("structuredContract").isJsonObject()
+            ? GSON.fromJson(body.getAsJsonObject("structuredContract"), Map.class) : null;
+        Object origin = body.has("origin") && body.get("origin").isJsonObject()
+            ? GSON.fromJson(body.getAsJsonObject("origin"), Map.class) : null;
+        Object destination = body.has("destination") && body.get("destination").isJsonObject()
+            ? GSON.fromJson(body.getAsJsonObject("destination"), Map.class) : null;
+        Map<String, Object> response = TRAFFIC_SIMULATION.start(scenarioId, missionIntent, dslContract, structuredContract, origin, destination);
         response.put("ok", true);
         response.put("message", "Virtual traffic collaboration simulation started.");
         sendJson(exchange, 200, response);
@@ -1291,11 +1372,15 @@ public class FrontendApiServer {
     }
 
     private static PipelineArtifacts runOriginalPipeline(String text, String missionId) {
+        return runOriginalPipeline(text, missionId, null, null);
+    }
+
+    private static PipelineArtifacts runOriginalPipeline(String text, String missionId, String origin, String coordinates) {
         PipelineArtifacts artifacts = new PipelineArtifacts();
         try {
             NLToDSLToJavaPipeline pipeline = new NLToDSLToJavaPipeline();
             String outputName = ("web_" + missionId).replaceAll("[^A-Za-z0-9_]", "_");
-            NLToDSLToJavaPipeline.Result result = pipeline.execute(text, outputName);
+            NLToDSLToJavaPipeline.Result result = pipeline.execute(text, outputName, origin, coordinates);
             artifacts.dslCode = result.dslCode == null ? "" : result.dslCode;
             artifacts.dslFilePath = result.dslFilePath;
             artifacts.javaFilePath = result.javaFilePath;
@@ -1359,8 +1444,16 @@ public class FrontendApiServer {
     }
 
     private static Map<String, Object> mapOverlay(String text) {
+        return mapOverlay(text, null);
+    }
+
+    private static Map<String, Object> mapOverlay(String text, Map<String, Object> liveOrigin) {
         double originLng = 106.5328;
         double originLat = 29.5794;
+        if (liveOrigin != null) {
+            originLat = ((Number) liveOrigin.get("latitude")).doubleValue();
+            originLng = ((Number) liveOrigin.get("longitude")).doubleValue();
+        }
         String destLabel = extractDestinationLabel(text);
         double destLng = 106.5516;
         double destLat = 29.5630;
@@ -1393,8 +1486,9 @@ public class FrontendApiServer {
         overlay.put("provider", "Amap JS API + VirtualDDSScenarioDemo");
         overlay.put("tileProvider", "https://webapi.amap.com/maps?v=2.0");
         overlay.put("zoom", 13);
-        overlay.put("areaName", "观音桥步行街 -> " + destLabel);
-        overlay.put("origin", mapPoint("origin", "乘客上车点：观音桥步行街", "origin", 20, 58, "start", originLat, originLng));
+        String originLabel = liveOrigin == null ? "观音桥步行街" : "当前位置";
+        overlay.put("areaName", originLabel + " -> " + destLabel);
+        overlay.put("origin", mapPoint("origin", liveOrigin == null ? "乘客上车点：观音桥步行街" : "当前位置", "origin", 20, 58, "start", originLat, originLng));
         overlay.put("destination", mapPoint("destination", "目的地：" + destLabel, "target", 78, 38, "target", destLat, destLng));
         overlay.put("routeCoordinates", Arrays.asList(
             coordinate(originLat, originLng),
@@ -1460,30 +1554,7 @@ public class FrontendApiServer {
     }
 
     private static String extractDestinationLabel(String text) {
-        if (text == null || text.isBlank()) {
-            return "目的地";
-        }
-        if (containsIgnoreCase(text, "zone-b")) return "Zone-B";
-        String[] known = {"解放碑", "江北机场", "西南大学", "观音桥", "洪崖洞", "重庆北站", "沙坪坝", "朝天门"};
-        for (String item : known) {
-            if (text.contains(item)) return item;
-        }
-        String[] markers = {"前往", "到", "去", "抵达"};
-        for (String marker : markers) {
-            int idx = text.indexOf(marker);
-            if (idx >= 0) {
-                String tail = text.substring(idx + marker.length()).trim();
-                String[] stops = {"，", "。", ",", ".", "并", "后", "进行", "巡检", "侦察"};
-                int end = tail.length();
-                for (String stop : stops) {
-                    int stopIdx = tail.indexOf(stop);
-                    if (stopIdx >= 0) end = Math.min(end, stopIdx);
-                }
-                String candidate = tail.substring(0, end).trim();
-                if (!candidate.isBlank()) return candidate;
-            }
-        }
-        return "目的地";
+        return agent.IntentDestination.infer(text);
     }
 
     private static Map<String, Object> mapRoute(String id, String label, List<String> points, String status) {

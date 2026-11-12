@@ -482,6 +482,11 @@ const localizeMissions = (missions: Mission[]): Mission[] => {
   }));
 };
 
+async function simulationRequest(path:string,body:Record<string,unknown>):Promise<Record<string,unknown>> {
+  try { return (await api.post(path,body)).data; }
+  catch(error){const response=(error as {response?:{data?:{message?:string;reason?:string}}}).response?.data;throw new Error(response?.reason || response?.message || (error instanceof Error?error.message:String(error)));}
+}
+
 async function withFallback<T>(remote: () => Promise<T>, mockFactory: () => Promise<T>): Promise<T> {
   if (useMock) {
     return mockFactory();
@@ -672,12 +677,22 @@ export const backend = {
     );
   },
 
-  async generatePlan(text: string): Promise<PlanResult> {
+  async generatePlan(text: string, origin?: { lat: number; lng: number; accuracy?: number }): Promise<PlanResult> {
     return withFallback(
-      async () => ({ ...(await api.post("/agent/plan", { text })).data, originalInput: text, responseSource: "remote" as const }),
+      async () => ({ ...(await api.post("/agent/plan", { text, origin })).data, originalInput: text, responseSource: "remote" as const }),
       async () => {
         await sleep(420);
-        return { ...localizePlanResult(mockPlan(text), text), originalInput: text, responseSource: useMock ? "mock-forced" as const : "mock-fallback" as const };
+        const result = localizePlanResult(mockPlan(text), text);
+        if (origin) {
+          const label = `当前位置 (${origin.lat.toFixed(6)}, ${origin.lng.toFixed(6)})`;
+          result.mapOverlay.origin = { ...result.mapOverlay.origin, id: "user-location", label, type: "user", lat: origin.lat, lng: origin.lng, status: typeof origin.accuracy === "number" ? `${Math.round(origin.accuracy)}m` : "已定位" };
+          result.mapOverlay.routeCoordinates = [{ lat: origin.lat, lng: origin.lng }, { lat: result.mapOverlay.destination.lat ?? 29.592, lng: result.mapOverlay.destination.lng ?? 106.568 }];
+          const structured = { ...(result.structuredDsl ?? {}), source: label, sourceCoordinates: { latitude: origin.lat, longitude: origin.lng, accuracyMeters: origin.accuracy } };
+          result.structuredDsl = structured;
+          result.dslPreview = result.dslPreview.replace(/重庆市江北区观音桥|观音桥步行街|观音桥/g, label);
+          result.dashboardTrace = { ...(result.dashboardTrace ?? {}), dslTaskContract: structured, dslPreview: result.dslPreview, liveOrigin: structured.sourceCoordinates };
+        }
+        return { ...result, originalInput: text, responseSource: useMock ? "mock-forced" as const : "mock-fallback" as const };
       }
     );
   },
@@ -777,6 +792,8 @@ export const backend = {
     );
   },
 
+  async simulationEnvironment(): Promise<Record<string, unknown>> { return (await api.get("/simulation/environment")).data; },
+
   async listSimulationScenarios(): Promise<{ scenarios: Record<string, unknown>[] }> {
     return withFallback(
       async () => (await api.get("/simulation/scenarios")).data,
@@ -784,18 +801,12 @@ export const backend = {
     );
   },
 
-  async startSimulation(scenarioId: string): Promise<Record<string, unknown>> {
-    return withFallback(
-      async () => (await api.post("/simulation/start", { scenarioId })).data,
-      async () => ({ ok: false, running: false, message: "simulation API unavailable" })
-    );
+  async startSimulation(scenarioId: string, missionIntent?: string, dslContract?: string, structuredContract?: Record<string, unknown>, origin?: { lat: number; lng: number; accuracy?: number }, destination?: { label: string; lat: number; lng: number }): Promise<Record<string, unknown>> {
+    return simulationRequest("/simulation/start",{scenarioId,missionIntent,dslContract,structuredContract,origin,destination});
   },
 
   async tickSimulation(): Promise<Record<string, unknown>> {
-    return withFallback(
-      async () => (await api.post("/simulation/tick", {})).data,
-      async () => ({ ok: false, ddsMessages: [], finalDecision: {} })
-    );
+    return simulationRequest("/simulation/tick",{});
   },
 
   async stopSimulation(): Promise<Record<string, unknown>> {

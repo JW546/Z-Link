@@ -94,6 +94,29 @@
   margin-top: 20px;
 }
 
+.defenseWorkbench > .simulationDeck { margin-top: 0; }
+.defenseTaskBinding { display: grid; gap: 10px; }
+.defenseTaskBinding h2, .defenseTaskBinding p { margin: 0; }
+.defenseControls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.defenseControls select { min-width: 220px; min-height: 38px; }
+.defenseControls button { min-height: 38px; }
+.trafficSignal { position: absolute; left: 10px; top: -20px; display: grid; justify-items: center; font-style: normal; font-size: 16px; z-index: 8; }
+.trafficSignal small { font-size: 10px; color: var(--text); background: var(--bg-panel); border-radius: 5px; padding: 1px 4px; }
+.trafficSignalMarker { position: absolute; z-index: 9; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 4px; padding: 3px 5px; border: 1px solid rgba(255,255,255,.32); border-radius: 6px; background: rgba(9,16,24,.92); color: var(--text); font-size: 10px; white-space: nowrap; }
+.trafficSignalMarker strong { font-size: 9px; }
+.trafficSignalMarker small { color: var(--text-soft); }
+.signalStatusRow { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+.gisRoad { fill: none; stroke: rgba(117, 145, 166, .3); stroke-width: .24; vector-effect: non-scaling-stroke; }
+.gisRoad.primary, .gisRoad.secondary, .gisRoad.trunk { stroke: rgba(165, 187, 204, .52); stroke-width: .42; }
+.gisRoad.motorway, .gisRoad.trunk_link { stroke: rgba(216, 177, 107, .54); stroke-width: .6; }
+.gisDestinationMarker { position: absolute; z-index: 10; transform: translate(-50%, -100%); border-radius: 6px; border: 1px solid var(--success); background: rgba(12, 24, 28, .94); color: var(--text); padding: 4px 7px; font-size: 11px; white-space: nowrap; }
+.osmAttribution { position: absolute; z-index: 7; right: 7px; bottom: 5px; color: rgba(225,235,244,.72); font-size: 9px; background: rgba(5,10,15,.75); padding: 3px 5px; border-radius: 4px; }
+.journeyLinkLine { stroke: #78d9b5; stroke-width: 2.3; stroke-dasharray: 2 1.5; vector-effect: non-scaling-stroke; opacity: .9; }
+.gisOriginMarker { position: absolute; z-index: 11; transform: translate(-50%, -100%); border: 1px solid #7dd9b1; border-radius: 6px; background: rgba(7,24,20,.96); color: #dff9ed; padding: 4px 7px; font-size: 11px; white-space: nowrap; }
+.gisOriginMarker span { color: #72e4b0; }
+.sceneIdle { padding: 22px; }
+.sceneIdle h2 { margin-top: 0; }
+
 .simulationControls {
   display: grid;
   grid-template-columns: minmax(220px, 1fr) repeat(3, auto);
@@ -232,12 +255,22 @@
   margin-top: 14px;
 }
 
+.simulationEvidenceGrid .tickDdsArticle,
+.simulationEvidenceGrid .tickAdviceArticle { grid-column: span 2; }
+
 .compactTimeline {
   display: grid;
   gap: 8px;
   max-height: 260px;
   overflow: auto;
 }
+
+.compactTimeline.tickDdsLedger { max-height: 430px; }
+.tickDdsGroup { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.tickDdsGroup > header { position: sticky; top: -1px; z-index: 1; display: flex; justify-content: space-between; gap: 12px; padding: 7px 9px; border-radius: 7px; background: #18242d; color: #d6e7e0; }
+.tickDdsGroup > header span { color: var(--muted); font-size: 11px; }
+.tickDdsLedger .ddsPublishEvent { border-left: 3px solid #52bca5; padding-left: 9px; }
+.tickDdsLedger .ddsReceiveEvent { border-left: 3px solid #76a9e8; padding-left: 9px; }
 
 .compactTimeline div {
   display: grid;
@@ -257,6 +290,9 @@
   .simulationEvidenceGrid {
     grid-template-columns: 1fr;
   }
+
+  .simulationEvidenceGrid .tickDdsArticle,
+  .simulationEvidenceGrid .tickAdviceArticle { grid-column: auto; }
 
   .simulationControls {
     grid-template-columns: 1fr 1fr;
@@ -3393,3 +3429,103 @@ body[data-theme="light"] .finalRouteLine {
 .routeLogList strong {
   overflow-wrap: anywhere;
 }
+
+.navigationDestinationPin { width:36px; height:36px; display:grid; place-items:center; background:#e24b4b; color:white; border:3px solid white; border-radius:50%; box-shadow:0 4px 14px #0005; font-weight:800; }
+.navigationDestinationLabel { display:block; padding:7px 12px; border-radius:8px; background:#9d2727; color:white; font-weight:700; }
+
+.sceneRoadInspector { display:grid; gap:8px; padding:16px 20px; margin:0 18px 12px; border:1px solid #548c9a; border-radius:12px; background:#102d39; color:#d4edf5; }
+
+.sceneSourceDetails { padding:10px 18px; color:#9dbcc9; font-size:13px; }
+.sceneSourceDetails summary { cursor:pointer; }
+
+.sceneMissionInput {display:grid;gap:12px;padding:20px;}
+.sceneMissionInput textarea {min-height:80px;resize:vertical;}
+.sceneMissionInput small {color:#9dbcc9;}
+
+.sceneCommunicationProcess {padding:18px;margin:18px 0;border:1px solid #315563;border-radius:14px;background:#102731;}
+.sceneCommunicationProcess>div {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;}
+.sceneCommunicationProcess p,.sceneCommunicationProcess small {font-size:12px;color:#a8c8d2;}
+@media(max-width:850px){.sceneCommunicationProcess>div{grid-template-columns:repeat(2,minmax(0,1fr));}}
+
+.sceneCommunicationCards {margin:4px 18px 16px;padding:14px 16px;border:1px solid #284651;border-radius:12px;background:#0e222c;}
+.sceneCommunicationCards header {display:grid;gap:5px;margin-bottom:12px;}
+.sceneCommunicationCards header span,.sceneCommunicationCards p {font-size:12px;color:#9cb8c3;}
+.sceneCommunicationCards>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.sceneCommunicationCards article {display:grid;gap:5px;border-left:2px solid #5c9eb6;padding:8px 10px;background:#142f3b;min-width:0;}
+.sceneCommunicationCards article strong {font-size:12px;}
+.sceneCommunicationCards article span,.sceneCommunicationCards small {color:#9cb8c3;font-size:11px;overflow-wrap:anywhere;}
+.tickTopicFlow { border:1px solid var(--border); border-radius:12px; padding:14px; background:#101f29; min-width:0; }
+.tickTopicFlow > header {display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.tickTopicFlow h4 {margin:0 0 6px;font-size:18px}
+.tickTopicFlow p {margin:6px 0;line-height:1.6}
+.tickTopicFlow label {display:grid;gap:5px;font-size:12px;color:var(--muted)}
+.tickTopicFlow select {max-width:210px;padding:7px;border-radius:6px;background:#0c1820;color:var(--text);border:1px solid var(--border)}
+.topicModeNote,.topicMessage small {color:var(--muted);font-size:11px}
+.topicHistoryNotice {padding:8px;background:#594921;color:#ffdfa0;border-radius:6px}
+.topicFlowList {max-height:565px;overflow:auto;display:grid;gap:10px;padding-right:5px}
+.simulationSide .topicFlowCard {padding:10px;display:block;background:#132936}
+.topicFlowCard > header {display:grid;gap:3px;padding-bottom:7px;border-bottom:1px solid var(--border)}
+.topicFlowCard code {color:#83dfd1;font-size:12px;overflow-wrap:anywhere}
+.topicMessage {padding:10px 0;border-bottom:1px solid var(--border);font-size:12px;overflow-wrap:anywhere}
+.topicMessage:last-child {border-bottom:0;padding-bottom:0}
+.topicParticipants {display:grid;grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr);gap:6px;align-items:center}
+.topicParticipants span {display:grid;gap:4px}.topicParticipants b {font-size:11px;font-weight:600;color:#d4e9ef}
+.topicParticipants .topicNoReceipt {color:#e4c082}
+.topicMessage details {margin-top:6px;color:#9bb7c2;font-size:11px}
+.topicMessage pre {max-height:230px;overflow:auto;white-space:pre-wrap}
+.simulationGrid > .defenseSide {position:relative;display:block;min-height:0;min-width:0}
+.simulationGrid > .defenseSide > .tickTopicFlow {position:absolute;inset:0;display:flex;flex-direction:column;min-height:0;overflow:hidden;box-sizing:border-box}
+.simulationGrid > .defenseSide > .tickTopicFlow > .topicFlowList {flex:1;min-height:0;max-height:none;align-content:start}
+@media(max-width:1180px){
+ .simulationGrid > .defenseSide > .tickTopicFlow {position:relative;inset:auto;height:min(900px,85vh);min-height:480px}
+}
+.sceneTaskSummary p {font-size:13px;line-height:1.5}.sceneTaskSummary small {color:var(--muted)}
+.sceneDecisionSummary,.sceneExpertDetails {margin-top:16px;padding:16px;border:1px solid var(--border);border-radius:10px;background:#101c25}
+.sceneDecisionSummary h4 {margin:0 0 8px}.sceneDecisionSummary p {line-height:1.7;margin:0}
+.sceneExpertDetails > summary {cursor:pointer;font-weight:600;color:#a7c9d6}
+.topicFlowList {max-height:420px}
+.simulationDeck > .sceneTaskSummary {margin:12px 0;padding:12px 16px;border:1px solid var(--border);border-radius:8px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#10212a}
+.simulationDeck > .sceneTaskSummary h4,.simulationDeck > .sceneTaskSummary p {margin:0}
+.simulationDeck > .sceneTaskSummary p {flex:1;min-width:240px}
+.simulationDeck > .sceneTaskSummary small {font-size:11px}
+.topicFilter {margin:7px 0 10px}.tickTopicFlow .topicFilter select {max-width:100%;width:100%}
+.advanceCountLabel {display:grid;gap:4px;font-size:11px;color:var(--muted)}
+.advanceCountLabel select {min-height:38px;padding:6px;border:1px solid var(--border);border-radius:6px;background:#0c1820;color:var(--text)}
+.stageViewControls {display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:9px 0}
+.stageTickGroup {margin:8px 0;border:1px solid #34505e;border-radius:7px;padding:8px}
+.stageTickGroup>summary {cursor:pointer;font-weight:600;color:#bfe5dd;font-size:12px}
+.stageRoadSummary {color:#e9c587;font-size:12px;line-height:1.6}
+.stageTopicFlow .topicFlowList {max-height:560px}
+.sceneMessageContent {margin-top:8px;color:#d8e8ed;font-size:12px}
+.scenePayloadContext {padding:8px;background:#183b44;border-radius:6px;line-height:1.5}
+.payloadFieldList {display:grid;gap:0;margin:8px 0}
+.payloadFieldList>div {display:grid;grid-template-columns:minmax(85px,.8fr) minmax(0,1.2fr);gap:8px;padding:7px 0;border-bottom:1px solid #29414d}
+.payloadFieldList dt {color:#a0c3cf}.payloadFieldList dd {margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto}
+.payloadFieldList code {display:block;font-size:10px;color:#88a5b2}
+.evidenceTableScroll {overflow:auto;max-height:280px;margin-top:7px}
+.messageRoadEvidence table {width:100%;font-size:11px;border-collapse:collapse}
+.messageRoadEvidence th,.messageRoadEvidence td {padding:7px;border:1px solid #34505e;text-align:left;min-width:90px;vertical-align:top}
+.messageRoadEvidence small,.messageRoadEvidence code {display:block;margin-top:4px;overflow-wrap:anywhere}
+.stageTopicFlow .topicMessage pre {max-height:260px}
+.stageTopicFlow.stageWide {position:fixed;inset:82px 24px 24px;z-index:70;display:flex;flex-direction:column;gap:6px;background:#0c202b;box-shadow:0 0 0 100vmax #0009;overflow:auto}
+.stageWide .topicFlowList {flex:1;min-height:180px;max-height:none}
+.stageWide .payloadFieldList {grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
+.stageWide .sceneMessageContent,.stageWide .topicMessage {font-size:14px}
+.stageWide .messageRoadEvidence table {font-size:13px}
+@media(max-width:700px){.stageTopicFlow.stageWide{inset:72px 8px 8px}.stageWide .payloadFieldList{grid-template-columns:1fr}}
+.stageWide .topicFlowCard {padding:12px;display:block;border:1px solid var(--border);border-radius:8px;background:#132936}
+.stageWide .stageAllControls {display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap}
+.stageWide .stageAllControls .stageViewControls {margin:0}
+.topicBatchExplanation {margin:10px 0;padding:10px 12px;border-left:3px solid #75d6bf;border-radius:6px;background:#153b3c}
+.topicBatchExplanation>strong {font-size:12px;color:#9ee3d0}.topicBatchExplanation>p {font-size:13px;line-height:1.8;color:#e0f0ec;margin:5px 0 0;overflow-wrap:anywhere}
+.stageWide .topicBatchExplanation>p {font-size:15px}
+.sceneConcreteFacts {padding:10px 12px;background:#153b3c;border-left:3px solid #75d6bf;border-radius:6px;color:#e0f0ec;font-size:14px;line-height:1.8;overflow-wrap:anywhere}
+.publishedPayloadExplanation {margin:12px 0;padding:12px;background:#102d36;border:1px solid #3c6570;border-radius:10px;min-width:0}
+.publishedPayloadExplanation>strong {display:block;color:#c0f4df;font-size:15px;margin-bottom:9px}
+.publishedPayloadScroll {max-height:430px;overflow:auto}
+.publishedPayloadExplanation table {width:100%;border-collapse:collapse;font-size:14px;text-align:left}
+.publishedPayloadExplanation th,.publishedPayloadExplanation td {padding:10px;border-bottom:1px solid #32515d;vertical-align:top;line-height:1.7;white-space:normal;overflow-wrap:anywhere}
+.publishedPayloadExplanation th {color:#b6dbdf;position:sticky;top:0;background:#173843;z-index:1}
+.publishedPayloadExplanation td:first-child {width:20%;min-width:110px}.publishedPayloadExplanation td:nth-child(2) {width:27%;max-width:280px;color:#b1f1d2;white-space:pre-wrap}
+.publishedPayloadExplanation code {display:block;font-size:11px;color:#93b6c4}
+.publishedPayloadExplanation>small {display:block;margin-top:8px;color:#9bb8c1}

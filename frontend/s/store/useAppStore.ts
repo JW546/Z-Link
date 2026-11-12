@@ -331,7 +331,7 @@ interface AppState {
   refreshHealth: () => Promise<void>;
   identifyIntent: () => Promise<void>;
   generatePlan: () => Promise<void>;
-  analyzeAndPlan: () => Promise<void>;
+  analyzeAndPlan: (origin?: { lat: number; lng: number; accuracy?: number }) => Promise<void>;
   executePlan: () => Promise<void>;
   missionAction: (missionId: string, action: "pause" | "resume" | "stop" | "rerun") => Promise<void>;
   deviceAction: (deviceId: string, action: "bind" | "unbind" | "reconnect" | "inspect") => Promise<void>;
@@ -663,7 +663,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  analyzeAndPlan: async () => {
+  analyzeAndPlan: async (origin) => {
     const { inputText, preferences } = get();
     if (!inputText.trim()) return;
     const locale = preferences.locale;
@@ -671,7 +671,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     try {
       const [parseResult, planResult] = await Promise.all([
         backend.parseIntent(inputText),
-        backend.generatePlan(inputText)
+        backend.generatePlan(inputText, origin)
       ]);
       const mission: Mission = {
         id: planResult.missionId,

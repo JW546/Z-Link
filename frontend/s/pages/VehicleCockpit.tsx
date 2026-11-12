@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { MissionMap } from "../components/MissionMap";
+import { useMemo, useState } from "react";
+import { applyTripOrigin, MissionMap, type NavigationSummary } from "../components/MissionMap";
 import { useAppStore } from "../store/useAppStore";
 import { asList, asMap, asText } from "./pageData";
 
@@ -7,8 +7,8 @@ function measure(value: unknown, digits = 0) {
   return typeof value === "number" && Number.isFinite(value) ? value.toFixed(digits) : "—";
 }
 
-export function VehicleCockpit({ onVoice, voiceMessage, voiceState }: {
-  onVoice: () => void; voiceMessage: string; voiceState: string;
+export function VehicleCockpit({ onVoice, voiceMessage, voiceState, onTaskSubmit }: {
+  onVoice: () => void; voiceMessage: string; voiceState: string; onTaskSubmit?: () => Promise<{lat:number;lng:number;accuracy?:number}|void>;
 }) {
   const input = useAppStore(s => s.inputText);
   const setInput = useAppStore(s => s.setInputText);
@@ -35,16 +35,20 @@ export function VehicleCockpit({ onVoice, voiceMessage, voiceState }: {
   const canPreview = Boolean(plan && route && !changed && !loading && !executing);
   const explanation = final.passengerExplanation ?? final.reason ?? trace.routeSelectionReason;
 
+  const [currentOrigin,setCurrentOrigin]=useState<{lat:number;lng:number;accuracy?:number}|null>(null);
+  const [navigationSummary,setNavigationSummary]=useState<NavigationSummary|null>(null);
+  const contract=asMap(trace.dslTaskContract ?? plan?.structuredDsl);
+  const target=asText(contract.target ?? contract.destination,destination ?? "");
+  const urgency=/HIGH|URGENT|EMERGENCY/.test(asText(contract.priority))?"紧急":"普通";
+  const mapOverlay=useMemo(()=>{
+    if(!plan?.mapOverlay)return null;
+    const base={...plan.mapOverlay,destination:{...plan.mapOverlay.destination,label:target||plan.mapOverlay.destination.label}};
+    return currentOrigin?applyTripOrigin(base,currentOrigin):base;
+  },[plan?.mapOverlay,currentOrigin,target]);
+  const submitTask=async()=>{setNavigationSummary(null);if(onTaskSubmit){const origin=await onTaskSubmit();if(origin)setCurrentOrigin(origin);}else await analyze();};
   return <div className="vehicleCockpit">
     <section className="journeyMap" aria-label="行程地图">
-      {plan?.mapOverlay ? <MissionMap overlay={plan.mapOverlay} presentation="vehicle" /> :
-        <div className="idleMap">
-          <svg className="idleRoads" viewBox="0 0 900 700" aria-hidden="true">
-            <path d="M-50 190L950 540 M100 -50L480 750 M680 -50L180 750 M-50 490L950 160 M-50 360L950 360 M450 -50L450 750" />
-            <path className="idleRiver" d="M-80 620Q240 150 450 290T980 80" />
-          </svg>
-          <div className="idleMapMessage"><span className="compassMark">N ↑</span><h1>设置目的地，开启下一程</h1><p>告诉 Z-Link 你想去哪里，以及路上的偏好。</p></div>
-        </div>}
+      {plan ? <MissionMap overlay={changed||isMock?null:mapOverlay} presentation="vehicle" urgency={urgency} onRouteSummary={setNavigationSummary}/> : <div className="navigationWelcome"><h1>设置目的地，开启下一程</h1><p>在右侧输入目的地与通行偏好。</p></div>}
       <div className="journeyMapLabel"><span className="connectionDot"/>{plan ? "路线方案" : "行程待规划"}<small>{isMock ? "离线示例" : "软件验证环境"}</small></div>
     </section>
 
@@ -52,27 +56,27 @@ export function VehicleCockpit({ onVoice, voiceMessage, voiceState }: {
       <div className="journeyPanelScroll">
       <div className="journeyPanelTitle"><span className="eyebrow">YOUR NEXT JOURNEY</span><h1>这一程，怎么走？</h1></div>
       <details className="journeyEditor" key={plan?.missionId ?? "draft"} open={!plan || changed}>
-      <summary>{plan ? "调整目的地与偏好" : "出行需求"}</summary>
-      <form onSubmit={event => { event.preventDefault(); if (input.trim() && !loading && !executing) void analyze(); }}>
-        <label htmlFor="journey-intent">想去哪里</label>
+      <summary>{plan ? "调整任务" : "出行需求"}</summary>
+      <form onSubmit={event => { event.preventDefault(); if (input.trim() && !loading && !executing) void submitTask(); }}>
+        <label htmlFor="journey-intent">描述目的地、时效和安全偏好</label>
         <textarea id="journey-intent" value={input} disabled={executing} onChange={event => setInput(event.target.value)} placeholder="例如：去医院，优先安全，避开拥堵" />
-        <div className="journeyInputActions"><button type="button" className="ghostButton" disabled={executing} onClick={onVoice} aria-label="语音输入">{voiceState === "listening" ? "正在聆听…" : "语音输入"}</button><button type="submit" disabled={loading || executing || !input.trim()}>{loading ? "正在规划…" : "规划路线"}</button></div>
+        <div className="journeyInputActions"><button type="button" className="ghostButton" disabled={executing} onClick={onVoice} aria-label="语音输入">{voiceState === "listening" ? "正在聆听…" : "语音输入"}</button><button type="submit" disabled={loading || executing || !input.trim()}>{loading ? "正在规划…" : onTaskSubmit ? "定位并生成 DSL，启动场景" : "规划路线"}</button></div>
         {voiceMessage && voiceMessage !== "可直接口述任务。" && <small role="status">{voiceMessage}</small>}
       </form>
       </details>
 
       <section className="journeyRoute" aria-label="当前路线方案">
-        <div className="journeySectionTitle"><h2>{destination || "路线方案"}</h2><span>{plan ? "已规划" : "等待规划"}</span></div>
+        <div className="journeySectionTitle"><h2>{destination || "路线方案"}</h2><span>{plan ? navigationSummary ? "路线已生成" : "任务已解析" : "等待规划"}</span></div>
         {plan ? <>
-          <div className="journeyMetrics"><div><strong>{measure(plan.mapOverlay?.durationMin)}</strong><small>预计分钟</small></div><div><strong>{measure(plan.mapOverlay?.distanceKm, 1)}</strong><small>公里</small></div></div>
-          <p className="journeyRouteReason">{typeof explanation === "string" && /[\u4e00-\u9fff]/.test(explanation) ? explanation : advice.length ? `已收到 ${advice.length} 条协同建议，可查看完整路线选择依据。` : "方案已生成，可查看路线与协同详情。"}</p>
+          <div className="journeyMetrics"><div><strong>{navigationSummary ? Math.ceil(navigationSummary.time/60) : "—"}</strong><small>{navigationSummary?.arrivalTime ? `预计 ${navigationSummary.arrivalTime} 到达` : "预计分钟"}</small></div><div><strong>{navigationSummary ? (navigationSummary.distance/1000).toFixed(1) : "—"}</strong><small>公里</small></div></div>
+          <p>已识别目的地：{target} · 紧急程度：{urgency}</p><p className="journeyRouteReason">{typeof explanation === "string" && /[\u4e00-\u9fff]/.test(explanation) ? explanation : advice.length ? `已收到 ${advice.length} 条协同建议，可查看完整路线选择依据。` : "方案已生成，可查看路线与协同详情。"}</p>
           <div className="journeyTags"><span>{typeof risk === "number" && Number.isFinite(risk) ? risk > .55 ? "注意路线风险" : risk > .32 ? "留意通行条件" : "风险评估较低" : "风险待评估"}</span>{replanned === true && <span>路线已重新规划</span>}</div>
           {isMock && <p className="journeyNotice" role="status">当前为离线示例方案。</p>}
           {changed && <p className="journeyNotice" role="status">需求已更改，请重新规划路线。</p>}
           {plan.executionStatus && <p className="journeyExecutionStatus">{plan.executionStatus === "SIMULATED_EXECUTION_COMPLETED" ? "行程预览已完成" : `预览状态：${plan.executionStatus}`}</p>}
         </> : <p className="journeyMuted">路线生成后，查看预计用时、距离和协同建议。</p>}
       </section>
-      <p className="journeyFeedback" role="status">{loading ? "正在结合出行偏好规划路线…" : executing ? "正在启动行程预览…" : feedback.includes("失败") ? "操作暂未成功，请稍后重试。" : plan ? "路线方案已就绪" : "准备好后，为你规划路线。"}</p>
+      <p className="journeyFeedback" role="status">{loading ? "正在结合出行偏好规划路线…" : executing ? "正在启动行程预览…" : feedback.includes("失败") ? "操作暂未成功，请稍后重试。" : plan ? navigationSummary ? "路线方案已就绪" : "任务已解析；路线距离和预计用时尚未获取，请查看地图查询状态。" : "准备好后，为你规划路线。"}</p>
       </div>
       <div className="journeyActionDock">
         {plan && <button className="startJourneyButton" disabled={!canPreview} onClick={() => void execute()}>{executing ? "正在启动预览…" : "开始行程预览"}</button>}
@@ -81,7 +85,7 @@ export function VehicleCockpit({ onVoice, voiceMessage, voiceState }: {
     </aside>
 
     <section className="journeyAwareness" aria-label="协同提醒">
-      <div className="journeySectionTitle"><div><span className="eyebrow">CONNECTED AWARENESS</span><h2>多一份感知，从容向前</h2></div><button className="ghostButton" onClick={() => setDetailsOpen(!detailsOpen)} aria-expanded={detailsOpen}>协同详情</button></div>
+      <div className="journeySectionTitle"><div><span className="eyebrow">CONNECTED AWARENESS</span><h2>多一份感知，从容向前</h2></div><button className="ghostButton" onClick={() => setDetailsOpen(!detailsOpen)} aria-expanded={detailsOpen}>查看消息明细、冲突与决策依据</button></div>
       <div className="awarenessItems">{advice.length ? advice.slice(0, 3).map((item, index) => <article key={index}><span className="awarenessIcon">{asText(item.nodeId ?? item.sourceId, "").includes("UAV") ? "空" : asText(item.nodeId ?? item.sourceId, "").includes("RSU") ? "路" : "车"}</span><div><strong>{asText(item.role ?? item.nodeId ?? item.sourceId, "协同节点")}</strong><p>{asText(item.advice ?? item.reason, "本次响应未提供建议说明")}</p></div></article>) : <p className="journeyMuted">{plan ? "本次方案没有提供设备建议。" : "规划行程后，在这里查看周边设备提供的路况与路线建议。"}</p>}</div>
     </section>
 
@@ -96,3 +100,4 @@ export function VehicleCockpit({ onVoice, voiceMessage, voiceState }: {
     </section>}
   </div>;
 }
+

@@ -171,6 +171,7 @@ export interface MapRoute {
 }
 
 export interface MapOverlay {
+  geographicValidated?: boolean;
   centerLabel: string;
   provider: string;
   areaName: string;
