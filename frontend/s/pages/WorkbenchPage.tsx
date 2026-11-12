@@ -485,7 +485,8 @@ export function WorkbenchPage({ view = "task" }: { view?: "task" | "simulation" 
     const destination = typeof planned.mapOverlay?.destination?.lat === "number" && typeof planned.mapOverlay?.destination?.lng === "number"
       ? { label: targetLabel, lat: planned.mapOverlay.destination.lat, lng: planned.mapOverlay.destination.lng }
       : undefined;
-    await startSimulation(inputText, planned.dslPreview, planned.structuredDsl, origin, destination);
+    try{await startSimulation(inputText, planned.dslPreview, planned.structuredDsl, origin, destination);}
+    catch(error){setExperimentError(`导航任务已生成；虚拟场景未载入：${error instanceof Error?error.message:String(error)}。地图导航可继续使用。`);}
     return origin;
   };
 
@@ -576,7 +577,7 @@ export function WorkbenchPage({ view = "task" }: { view?: "task" | "simulation" 
 
   if (view === "task") return <div className="stackPage defenseWorkbench">
     <header className="engineeringHeading"><span className="eyebrow">Z-LINK / 任务工作台</span><h1>任务工作台</h1><p>输入目的地和通行偏好，以当前位置为起点生成行程并启动协同任务。详细场景请打开顶部“虚拟场景”页。</p></header>
-    <VehicleCockpit onVoice={startVoiceInput} voiceState={voiceState} voiceMessage={voiceMessage} onTaskSubmit={async () => { try { return await submitMissionToScenario(); } catch (error) { setExperimentError(error instanceof Error ? error.message : String(error)); } }} />
+    <VehicleCockpit onVoice={startVoiceInput} voiceState={voiceState} voiceMessage={voiceMessage} onTaskSubmit={submitMissionToScenario} />
     <JsonInspector className="cardPanel" title="DSL 任务契约与 IDL/DDS Topic 证据" value={{dsl:planResult?.dslPreview,contract:asMap(planResult?.dashboardTrace).dslTaskContract??planResult?.structuredDsl,publishTopics:planResult?.publishTopics,subscribeTopics:planResult?.subscribeTopics,simulationDdsMessages:simulationDdsEvents}}/>
     {experimentError && <p role="alert" className="sourceNote">场景操作失败：{experimentError}</p>}
   </div>;

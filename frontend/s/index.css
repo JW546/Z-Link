@@ -3529,3 +3529,26 @@ body[data-theme="light"] .finalRouteLine {
 .publishedPayloadExplanation td:first-child {width:20%;min-width:110px}.publishedPayloadExplanation td:nth-child(2) {width:27%;max-width:280px;color:#b1f1d2;white-space:pre-wrap}
 .publishedPayloadExplanation code {display:block;font-size:11px;color:#93b6c4}
 .publishedPayloadExplanation>small {display:block;margin-top:8px;color:#9bb8c1}
+
+
+/* Separate navigation and simulation surfaces. */
+.navigationMapStage { position:relative; min-height:640px; height:100%; background:#12232e; overflow:hidden; border-radius:20px; }
+.navigationMapCanvas { position:absolute; inset:0; width:100%; height:100%; min-height:640px; }
+.navigationMapTop,.navigationMapControls,.navigationMapBottom,.navigationMapError { position:absolute; z-index:5; left:24px; right:24px; border-radius:14px; padding:16px 20px; background:rgba(10,27,37,.93); color:#eff9ff; box-shadow:0 8px 30px #0003; }
+.navigationMapTop { top:22px; display:grid; gap:8px; }
+.navigationMapTop span { color:#79dec5; font-size:13px; }
+.navigationMapTop strong { font-size:24px; }
+.navigationMapControls { top:130px; display:flex; gap:12px; }
+.navigationMapControls input { flex:1; min-width:0; }
+.navigationMapBottom { bottom:24px; display:grid; gap:8px; }
+.navigationMapBottom strong { font-size:24px; }
+.navigationMapBottom small { color:#a6b9c6; }
+.navigationMapError { top:220px; color:#ffb4a9; }
+.navigationWelcome { position:absolute; z-index:6; top:300px; left:44px; pointer-events:none; max-width:75%; color:#e0eff5; }
+.navigationWelcome h1 { font-size:24px; }
+.topologyLegend { display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; padding:18px; color:#d2e7f0; }
+.simulationTopology { width:100%; background:radial-gradient(ellipse at center,#123240,#0a1822); min-height:640px; border-radius:16px; }
+.simulationTopology .sourceNote { padding:0 18px 18px; }
+
+.navigationDestinationPin{background:#ed6055;color:white;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:3px solid white;font-weight:700}.navigationDestinationLabel{color:#18313f;background:white;padding:5px 8px;border-radius:5px}
+.journeyMap > .navigationMapStage{padding-top:0;min-height:640px}.navigationMapControls{flex-wrap:wrap}.navigationMapControls span{overflow-wrap:anywhere}@media(max-width:760px){.navigationMapStage,.navigationMapCanvas,.journeyMap > .navigationMapStage{min-height:500px}.navigationMapTop,.navigationMapControls,.navigationMapBottom,.navigationMapError{left:12px;right:12px}.navigationMapTop strong{font-size:18px}}

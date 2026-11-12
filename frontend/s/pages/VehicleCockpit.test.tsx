@@ -102,3 +102,24 @@ it("默认任务使用吾悦广场并保留协同要求",()=>{
  renderCockpit();
  expect((screen.getByRole('textbox',{name:'描述目的地、时效和安全偏好'}) as HTMLTextAreaElement).value).toBe('我要尽快去吾悦广场，路上如果拥堵就让无人机看一下前方，帮我选最快路线。');
 });
+it('定位与规划完成前禁止重复提交，并在失败后保留任务和具体原因',async()=>{
+ const user=userEvent.setup(); let reject!:(error:Error)=>void;
+ const onTaskSubmit=vi.fn(()=>new Promise<void>((_,fail)=>{reject=fail}));
+ useAppStore.setState({inputText:'我要去吾悦广场'});
+ render(<MemoryRouter><VehicleCockpit onVoice={vi.fn()} voiceMessage='' voiceState='idle' onTaskSubmit={onTaskSubmit}/></MemoryRouter>);
+ const button=screen.getByRole('button',{name:'定位并生成 DSL，启动场景'});
+ await user.click(button);
+ expect((screen.getByRole('button',{name:'正在定位与规划…'}) as HTMLButtonElement).disabled).toBe(true);
+ await user.click(button);expect(onTaskSubmit).toHaveBeenCalledOnce();
+ await act(async()=>reject(new Error('浏览器定位超时')));
+ expect(screen.getByRole('alert').textContent).toContain('浏览器定位超时');
+ expect((screen.getByRole('textbox',{name:'描述目的地、时效和安全偏好'}) as HTMLTextAreaElement).value).toBe('我要去吾悦广场');
+ expect((screen.getByRole('button',{name:'定位并生成 DSL，启动场景'}) as HTMLButtonElement).disabled).toBe(false);
+});
+it('同一任务重新定位失败时隐藏旧地图并清除旧路线指标',async()=>{
+ const user=userEvent.setup();useAppStore.setState({inputText:'去吾悦广场',planResult:{missionId:'OLD',originalInput:'去吾悦广场',responseSource:'remote',mapOverlay:{origin:{lat:29.8,lng:106.4},destination:{label:'吾悦广场'}},subscribeTopics:[],publishTopics:[]} as unknown as PlanResult});
+ render(<MemoryRouter><VehicleCockpit onVoice={vi.fn()} voiceMessage='' voiceState='idle' onTaskSubmit={async()=>{throw new Error('浏览器拒绝定位')}}/></MemoryRouter>);
+ await user.click(screen.getByRole('button',{name:'定位并生成 DSL，启动场景'}));
+ expect(await screen.findByRole('alert')).toBeTruthy();
+ expect(mapMock.overlays[mapMock.overlays.length-1]).toBeNull();
+});

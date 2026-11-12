@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { applyTripOrigin, MissionMap, type NavigationSummary } from "../components/MissionMap";
 import { useAppStore } from "../store/useAppStore";
 import { asList, asMap, asText } from "./pageData";
@@ -19,6 +19,9 @@ export function VehicleCockpit({ onVoice, voiceMessage, voiceState, onTaskSubmit
   const execute = useAppStore(s => s.executePlan);
   const feedback = useAppStore(s => s.lastAction);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [submitting,setSubmitting]=useState(false);
+  const [submitError,setSubmitError]=useState("");
+  const submittingRef=useRef(false);
   const trace = asMap(plan?.dashboardTrace);
   const collaboration = asMap(plan?.collaboration);
   const final = asMap(collaboration.finalDecision);
@@ -32,7 +35,7 @@ export function VehicleCockpit({ onVoice, voiceMessage, voiceState, onTaskSubmit
   const replanned = trace.replanningTriggered ?? resolution.whetherReplanningTriggered;
   const isMock = plan?.responseSource === "mock-fallback" || plan?.responseSource === "mock-forced";
   const changed = Boolean(plan && plan.originalInput !== input);
-  const canPreview = Boolean(plan && route && !changed && !loading && !executing);
+  const canPreview = Boolean(plan && route && !changed && !loading && !executing && !submitting && !submitError);
   const explanation = final.passengerExplanation ?? final.reason ?? trace.routeSelectionReason;
 
   const [currentOrigin,setCurrentOrigin]=useState<{lat:number;lng:number;accuracy?:number}|null>(null);
@@ -45,22 +48,30 @@ export function VehicleCockpit({ onVoice, voiceMessage, voiceState, onTaskSubmit
     const base={...plan.mapOverlay,destination:{...plan.mapOverlay.destination,label:target||plan.mapOverlay.destination.label}};
     return currentOrigin?applyTripOrigin(base,currentOrigin):base;
   },[plan?.mapOverlay,currentOrigin,target]);
-  const submitTask=async()=>{setNavigationSummary(null);if(onTaskSubmit){const origin=await onTaskSubmit();if(origin)setCurrentOrigin(origin);}else await analyze();};
+  const submitTask=async()=>{
+    if(submittingRef.current)return;
+    submittingRef.current=true;setSubmitting(true);setSubmitError("");setNavigationSummary(null);
+    try{if(onTaskSubmit){const origin=await onTaskSubmit();if(origin)setCurrentOrigin(origin);}else await analyze();}
+    catch(error){setCurrentOrigin(null);setNavigationSummary(null);setSubmitError(error instanceof Error?error.message:String(error));}
+    finally{submittingRef.current=false;setSubmitting(false);}
+  };
   return <div className="vehicleCockpit">
     <section className="journeyMap" aria-label="行程地图">
-      {plan ? <MissionMap overlay={changed||isMock?null:mapOverlay} presentation="vehicle" urgency={urgency} onRouteSummary={setNavigationSummary}/> : <div className="navigationWelcome"><h1>设置目的地，开启下一程</h1><p>在右侧输入目的地与通行偏好。</p></div>}
+      {plan ? <MissionMap overlay={changed||isMock||submitError?null:mapOverlay} presentation="vehicle" urgency={urgency} onRouteSummary={setNavigationSummary}/> : <div className="navigationWelcome"><h1>设置目的地，开启下一程</h1><p>在右侧输入目的地与通行偏好。</p></div>}
       <div className="journeyMapLabel"><span className="connectionDot"/>{plan ? "路线方案" : "行程待规划"}<small>{isMock ? "离线示例" : "软件验证环境"}</small></div>
     </section>
 
     <aside className="journeyPanel" aria-label="行程规划">
       <div className="journeyPanelScroll">
+    {submitError && <p role="alert" className="journeyNotice">{submitError}。请检查浏览器的位置权限和系统定位服务，然后重新提交。</p>}
+
       <div className="journeyPanelTitle"><span className="eyebrow">YOUR NEXT JOURNEY</span><h1>这一程，怎么走？</h1></div>
       <details className="journeyEditor" key={plan?.missionId ?? "draft"} open={!plan || changed}>
       <summary>{plan ? "调整任务" : "出行需求"}</summary>
-      <form onSubmit={event => { event.preventDefault(); if (input.trim() && !loading && !executing) void submitTask(); }}>
+      <form onSubmit={event => { event.preventDefault(); if (input.trim() && !loading && !executing && !submitting) void submitTask(); }}>
         <label htmlFor="journey-intent">描述目的地、时效和安全偏好</label>
-        <textarea id="journey-intent" value={input} disabled={executing} onChange={event => setInput(event.target.value)} placeholder="例如：去医院，优先安全，避开拥堵" />
-        <div className="journeyInputActions"><button type="button" className="ghostButton" disabled={executing} onClick={onVoice} aria-label="语音输入">{voiceState === "listening" ? "正在聆听…" : "语音输入"}</button><button type="submit" disabled={loading || executing || !input.trim()}>{loading ? "正在规划…" : onTaskSubmit ? "定位并生成 DSL，启动场景" : "规划路线"}</button></div>
+        <textarea id="journey-intent" value={input} disabled={executing || submitting} onChange={event => setInput(event.target.value)} placeholder="例如：去医院，优先安全，避开拥堵" />
+        <div className="journeyInputActions"><button type="button" className="ghostButton" disabled={executing || submitting} onClick={onVoice} aria-label="语音输入">{voiceState === "listening" ? "正在聆听…" : "语音输入"}</button><button type="submit" disabled={submitting || loading || executing || !input.trim()}>{submitting ? "正在定位与规划…" : loading ? "正在规划…" : onTaskSubmit ? "定位并生成 DSL，启动场景" : "规划路线"}</button></div>
         {voiceMessage && voiceMessage !== "可直接口述任务。" && <small role="status">{voiceMessage}</small>}
       </form>
       </details>
@@ -76,7 +87,7 @@ export function VehicleCockpit({ onVoice, voiceMessage, voiceState, onTaskSubmit
           {plan.executionStatus && <p className="journeyExecutionStatus">{plan.executionStatus === "SIMULATED_EXECUTION_COMPLETED" ? "行程预览已完成" : `预览状态：${plan.executionStatus}`}</p>}
         </> : <p className="journeyMuted">路线生成后，查看预计用时、距离和协同建议。</p>}
       </section>
-      <p className="journeyFeedback" role="status">{loading ? "正在结合出行偏好规划路线…" : executing ? "正在启动行程预览…" : feedback.includes("失败") ? "操作暂未成功，请稍后重试。" : plan ? navigationSummary ? "路线方案已就绪" : "任务已解析；路线距离和预计用时尚未获取，请查看地图查询状态。" : "准备好后，为你规划路线。"}</p>
+      <p className="journeyFeedback" role="status">{submitting ? "正在获取本次定位并生成路线…" : loading ? "正在结合出行偏好规划路线…" : executing ? "正在启动行程预览…" : feedback.includes("失败") ? "操作暂未成功，请稍后重试。" : plan ? navigationSummary ? "路线方案已就绪" : "任务已解析；路线距离和预计用时尚未获取，请查看地图查询状态。" : "准备好后，为你规划路线。"}</p>
       </div>
       <div className="journeyActionDock">
         {plan && <button className="startJourneyButton" disabled={!canPreview} onClick={() => void execute()}>{executing ? "正在启动预览…" : "开始行程预览"}</button>}

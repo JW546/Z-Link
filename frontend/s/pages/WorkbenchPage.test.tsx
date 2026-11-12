@@ -86,3 +86,18 @@ it("retains the last successful tick and unlocks the stage button after a partia
  expect(screen.getByRole('region',{name:'每 tick Topic 发布订阅过程'})).toBeTruthy();
  await user.click(advance);expect(await screen.findByText('TICK 12')).toBeTruthy();
 });
+it('场景范围不匹配时仍交付本次导航起点，不阻断地图查询',async()=>{
+ const {useAppStore}=await import('../store/useAppStore');const previous=useAppStore.getState();
+ const descriptor=Object.getOwnPropertyDescriptor(navigator,'geolocation');
+ const secureDescriptor=Object.getOwnPropertyDescriptor(window,'isSecureContext');Object.defineProperty(window,'isSecureContext',{configurable:true,value:true});
+ try{
+  Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition:(success:any)=>success({coords:{latitude:29.817,longitude:106.418,accuracy:12}})}});
+  useAppStore.setState({inputText:'我要去吾悦广场',planResult:null,analyzeAndPlan:async(origin)=>{useAppStore.setState({planResult:{missionId:'NAV-SCENE-FAIL',originalInput:'我要去吾悦广场',responseSource:'remote',structuredDsl:{target:'吾悦广场'},mapOverlay:{origin:{...origin,label:'待绑定定位'},destination:{label:'吾悦广场',lat:29.82,lng:106.43}},subscribeTopics:[],publishTopics:[]} as any})}});
+  vi.mocked(backend.startSimulation).mockRejectedValueOnce(new Error('起点超出校园场景范围'));
+  const user=userEvent.setup();render(<MemoryRouter><WorkbenchPage view='task'/></MemoryRouter>);
+  await user.click(screen.getByRole('button',{name:'定位并生成 DSL，启动场景'}));
+  expect(await screen.findByText(/导航任务已生成；虚拟场景未载入/)).toBeTruthy();
+  expect(screen.getByLabelText('本次任务起终点').textContent).toContain('浏览器当前位置');
+  expect(screen.queryByText(/请检查浏览器的位置权限/)).toBeNull();
+ }finally{if(secureDescriptor)Object.defineProperty(window,'isSecureContext',secureDescriptor);else delete (window as any).isSecureContext;useAppStore.setState(previous);if(descriptor)Object.defineProperty(navigator,'geolocation',descriptor);else delete (navigator as any).geolocation;}
+});
