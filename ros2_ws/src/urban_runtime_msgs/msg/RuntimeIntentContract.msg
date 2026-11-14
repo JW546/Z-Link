@@ -5,6 +5,8 @@ uint64 timestamp_ms
 string mission_id
 string natural_language
 string task_type
+string deadline_iso8601
+string device_actions_json
 uint32 time_limit_minutes
 string dsl_contract
 string[] required_agents

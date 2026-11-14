@@ -42,6 +42,8 @@ public class ExternalDeviceStatusIngress implements Closeable {
         frame.put("native", nativeStatus);
         frame.put("normalized", normalized);
         client.publishFrom(LocalDDSBroker.TOPIC_PROTOCOL_FRAME, profile.agentId, frame);
+        if (!normalized.containsKey("timestamp")) normalized.put("timestamp", System.currentTimeMillis());
+        normalized.put("idlMessage", RuntimeStatusIdl.encode(normalized, "ENU:29.56,106.55,0", 0));
         client.publishFrom(LocalDDSBroker.TOPIC_AGENT_STATUS, profile.agentId, normalized);
     }
 

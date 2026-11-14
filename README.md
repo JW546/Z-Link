@@ -96,3 +96,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\test_baseline.ps1
 - `docs/ros2-custom-inbound.md`
 - `docs/ros2-external-two-terminal-demo.md`
 - `docs/local-runtime-collaboration.md`
+
+## 完整实例与协议映射
+
+参见 [完整任务实例与字段映射](docs/golden-instance-and-field-mapping.md)，运行 `tools/run_golden_instance_demo.ps1` 生成可核验的四协议 IDL 实例证据。

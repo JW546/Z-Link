@@ -207,6 +207,8 @@ public class Ros2DdsAdapter {
             + "', natural_language: '" + quote(value(payload, "naturalLanguage", ""))
             + "', task_type: '" + quote(value(payload, "taskType", ""))
             + "', time_limit_minutes: " + longValue(payload.get("timeLimitMinutes"), 0L)
+            + ", deadline_iso8601: '" + quote(value(payload, "deadlineIso8601", ""))
+            + "', device_actions_json: '" + quote(new com.google.gson.Gson().toJson(payload.get("deviceActions")))
             + "', dsl_contract: '" + quote(value(payload, "dslContract", ""))
             + "', required_agents: " + stringArray(value(payload, "requiredAgents", ""))
             + ", default_status_interval_ms: " + longValue(payload.get("defaultStatusIntervalMs"), 500L) + "}";

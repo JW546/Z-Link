@@ -36,12 +36,19 @@ public class MissionDslModel {
     public List<String> riskFactors = new ArrayList<String>();
     public int timeLimitMinutes;
     public String safetyPreference;
+    public String issuedAtIso8601;
+    public String deadlineIso8601;
+    public List<Map<String, Object>> deviceActions = new ArrayList<>();
 
     public static MissionDslModel fromText(String text, String missionId) {
         return fromText(text, missionId, null, null);
     }
 
     public static MissionDslModel fromText(String text, String missionId, String liveOrigin, Map<String, Object> coordinates) {
+        return fromText(text, missionId, liveOrigin, coordinates, java.time.Instant.now());
+    }
+
+    public static MissionDslModel fromText(String text, String missionId, String liveOrigin, Map<String, Object> coordinates, java.time.Instant issuedAt) {
         String sourceText = text == null || text.trim().isEmpty()
             ? "紧急调度无人车将患者送往医院，并请求无人机和 RSU 协同"
             : text.trim();
@@ -61,6 +68,14 @@ public class MissionDslModel {
         model.qosRequirement = containsAny(sourceText, "可靠", "必须送达", "应急", "救援", "医疗") ? "RELIABLE" : "BEST_EFFORT_ACCEPTABLE";
         model.riskFactors = inferRiskFactors(sourceText);
         model.timeLimitMinutes = extractTimeLimit(sourceText, "HIGH".equals(model.priority) ? 20 : 45);
+        model.issuedAtIso8601 = issuedAt.toString();
+        java.util.regex.Matcher deadline = java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:Z|[+-]\\d{2}:\\d{2})").matcher(sourceText);
+        java.time.Instant end = deadline.find() ? java.time.OffsetDateTime.parse(deadline.group()).toInstant()
+            : issuedAt.plusSeconds(model.timeLimitMinutes * 60L);
+        if (!end.isAfter(issuedAt)) throw new IllegalArgumentException("Task deadline must be after issuance");
+        model.deadlineIso8601 = end.toString();
+        model.timeLimitMinutes = Math.toIntExact((java.time.Duration.between(issuedAt, end).getSeconds() + 59) / 60);
+        model.deviceActions = StructuredDeviceActions.parse(sourceText, model.devices, model.target, model.deadlineIso8601);
         model.constraints = Arrays.asList(
             "vehicle_self_decision",
             "dds_topic_idl_consistency",
@@ -127,6 +142,9 @@ public class MissionDslModel {
         map.put("timeLimitMinutes", timeLimitMinutes);
         map.put("safetyPreference", safetyPreference);
         map.put("fiveW", fiveW());
+        map.put("issuedAtIso8601", issuedAtIso8601);
+        map.put("deadlineIso8601", deadlineIso8601);
+        map.put("deviceActions", deviceActions);
         Map<String, Object> legacy = new LinkedHashMap<String, Object>();
         legacy.put("task", taskType);
         legacy.put("qos", qosRequirement);
@@ -179,6 +197,9 @@ public class MissionDslModel {
             + "  priority: " + priority + ";\n"
             + "  devices: " + devices + ";\n"
             + "  qosRequirement: " + qosRequirement + ";\n"
+            + "  timeLimitMinutes: " + timeLimitMinutes + ";\n"
+            + "  deadlineIso8601: \"" + deadlineIso8601 + "\";\n"
+            + "  deviceActions: " + new com.google.gson.Gson().toJson(deviceActions) + ";\n"
             + "  requiredTopics: " + requiredTopics + ";\n"
             + "}\n";
     }

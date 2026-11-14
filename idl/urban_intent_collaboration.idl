@@ -6,7 +6,7 @@ module urban {
 
   typedef string<64> IdString;
   typedef string<256> TextString;
-  typedef string<2048> ContractString;
+  typedef string<16384> ContractString;
 
   struct Header {
     IdString message_id;
@@ -134,6 +134,8 @@ module urban {
   };
 
   struct RuntimeIntentContract {
+    IdString deadline_iso8601;
+    ContractString device_actions_json;
     Header header;
     IdString mission_id;
     TextString natural_language;

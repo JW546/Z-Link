@@ -358,12 +358,15 @@ public class VirtualTrafficSimulationService {
         idlPayload.put("mission_id", missionId);
         idlPayload.put("natural_language", world.naturalLanguageTask);
         idlPayload.put("task_type", String.valueOf(activeStructuredContract.getOrDefault("taskType", "ROUTE_PLANNING")));
-        idlPayload.put("time_limit_minutes", 30);
+        idlPayload.put("time_limit_minutes", activeStructuredContract.getOrDefault("timeLimitMinutes", 30));
+        idlPayload.put("deadline_iso8601", activeStructuredContract.getOrDefault("deadlineIso8601", ""));
+        idlPayload.put("device_actions_json", new com.google.gson.Gson().toJson(activeStructuredContract.getOrDefault("deviceActions", java.util.List.of())));
         idlPayload.put("origin_latitude", number(world.originCoordinates, "lat", 0.0));
         idlPayload.put("origin_longitude", number(world.originCoordinates, "lng", 0.0));
         List<DDSMessage> contracts=receivedByAgent.get("DSL-IDL-ADAPTER");
         if(contracts==null||contracts.isEmpty())throw new IllegalStateException("DSL contract was not received by IDL adapter");
         idlPayload.put("dsl_contract",String.valueOf(contracts.get(contracts.size()-1).payload.get("dslCode")));
+        if (String.valueOf(idlPayload.get("dsl_contract")).isBlank()) idlPayload.put("dsl_contract", new com.google.gson.Gson().toJson(activeStructuredContract));
         idlPayload.put("required_agents", list("EGO_CAR", "UAV", "PEER_CAR", "RSU"));
         idlPayload.put("default_status_interval_ms", 500);
         idlPayload=moduleCall("communication","adapt-contract",idlPayload);

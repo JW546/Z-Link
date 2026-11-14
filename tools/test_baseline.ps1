@@ -95,7 +95,7 @@ New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 $classpath = @(
   (Join-Path $repoRoot "build-classes"),
   (Join-Path $repoRoot "generated-src"),
-  (Join-Path $repoRoot "lib\gson-2.10.1.jar"),
+  (Join-Path $repoRoot "lib\*"),
   (Join-Path $repoRoot "lib\antlr-4.13.2-complete.jar")
 ) -join ";"
 
@@ -158,6 +158,13 @@ if ($LASTEXITCODE -ne 0) { throw "Heterogeneous protocol adapter test compile fa
 Write-Host "[BASELINE] Run heterogeneous protocol adapter test"
 & $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.HeterogeneousProtocolAdapterTest
 if ($LASTEXITCODE -ne 0) { throw "Heterogeneous protocol adapter test failed." }
+
+foreach ($testName in @('StructuredMissionContractTest','GoldenIdlEvidenceTest')) {
+  & $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\$testName.java")
+  if ($LASTEXITCODE -ne 0) { throw "$testName compile failed" }
+  & $javaExe -cp $classpath "integration.$testName"
+  if ($LASTEXITCODE -ne 0) { throw "$testName failed" }
+}
 
 Write-Host "[BASELINE] Compile golden instance round-trip test"
 & $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\GoldenInstanceRoundTripTest.java")

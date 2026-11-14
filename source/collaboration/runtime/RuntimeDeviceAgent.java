@@ -125,6 +125,7 @@ public class RuntimeDeviceAgent implements Runnable, Closeable {
 
     private void publishStatus(int tick) {
         Map<String, Object> status = unifiedStatus(tick);
+        status.put("idlMessage", RuntimeStatusIdl.encode(status, "ENU:29.56,106.55,0", tick));
         client.publish(LocalDDSBroker.TOPIC_AGENT_STATUS, status);
 
         Map<String, Object> nativeFrame = new LinkedHashMap<String, Object>();

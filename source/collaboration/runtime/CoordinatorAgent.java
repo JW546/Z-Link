@@ -73,7 +73,9 @@ public class CoordinatorAgent implements Runnable, Closeable {
         Map<String, Object> payload = new LinkedHashMap<String, Object>();
         payload.put("missionId", MISSION_ID);
         payload.put("naturalLanguage", MISSION_TEXT);
-        payload.put("dslContract", "intent -> DSL task contract -> DDS topics -> multi-agent coordination");
+        payload.put("dslContract", new com.google.gson.Gson().toJson(dsl.toMap()));
+        payload.put("deadlineIso8601", dsl.deadlineIso8601);
+        payload.put("deviceActions", dsl.deviceActions);
         // BML-style structured What / When, parsed from the same utterance instead of only free text.
         payload.put("taskType", dsl.taskType);
         payload.put("timeLimitMinutes", dsl.timeLimitMinutes);
