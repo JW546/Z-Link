@@ -1,6 +1,7 @@
-param()
+﻿param()
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "initialize_utf8.ps1")
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $repoRoot
 

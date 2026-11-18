@@ -42,3 +42,9 @@ IDL header 的 message_id 为设备 ID 加序号，source_id 为设备 ID，targ
 StructuredMissionContractTest 验证逐设备动作、相对/绝对截止时间、过期拒绝和 DSL 预览；GoldenIdlEvidenceTest 直接读取原生 fixture，验证四类协议核心字段往返及 IDL 全字段和 Header；原 GoldenInstanceRoundTripTest、BmlFiveWContractTest、Aep84ProtocolAdapterTest 继续保留。全量入口为 tools/test_baseline.ps1。
 
 往返验证针对适配器支持的字段，不代表所有厂商扩展字段、校验和计算、线协议编码均无损。AEP84 校验和缺失时仍使用既有占位值，DJI 为风格模拟，真实接入需按设备协议补充认证验证。
+
+## Windows PowerShell 中文输出
+
+测试入口自动统一 UTF-8 控制台解码、Java 标准输出/错误输出和 PowerShell 日志写入编码。中文回归验证运行 `powershell -NoProfile -ExecutionPolicy Bypass -File tools/test_utf8_output.ps1`。
+
+手动查看 UTF-8 文件时使用 `Get-Content -Encoding UTF8 artifacts/completion-baseline.log`。自行重定向到文件时使用 `powershell -NoProfile -ExecutionPolicy Bypass -File tools/test_baseline.ps1 2>&1 | Out-File -Encoding utf8 artifacts/completion-baseline.log`。旧日志若已经含有替换字符，需要重新运行测试生成，切换阅读编码无法恢复丢失字符。

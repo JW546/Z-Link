@@ -4,6 +4,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "initialize_utf8.ps1")
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $repoRoot
 
@@ -100,235 +101,235 @@ $classpath = @(
 ) -join ";"
 
 Write-Host "[BASELINE] Compile backend API"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\server\FrontendApiServer.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\server\FrontendApiServer.java")
 if ($LASTEXITCODE -ne 0) { throw "Backend API compile failed." }
 
 Write-Host "[BASELINE] Compile architecture module smoke test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\ArchitectureModuleSmokeTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\ArchitectureModuleSmokeTest.java")
 if ($LASTEXITCODE -ne 0) { throw "Architecture module smoke test compile failed." }
 
 Write-Host "[BASELINE] Run architecture module smoke test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.ArchitectureModuleSmokeTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.ArchitectureModuleSmokeTest
 if ($LASTEXITCODE -ne 0) { throw "Architecture module smoke test failed." }
 
 Write-Host "[BASELINE] Compile DDS message bus test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\DDSMessageBusTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\DDSMessageBusTest.java")
 if ($LASTEXITCODE -ne 0) { throw "DDS message bus test compile failed." }
 
 Write-Host "[BASELINE] Run DDS message bus test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.DDSMessageBusTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.DDSMessageBusTest
 if ($LASTEXITCODE -ne 0) { throw "DDS message bus test failed." }
 
 Write-Host "[BASELINE] Compile local runtime collaboration test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\LocalRuntimeCollaborationTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\LocalRuntimeCollaborationTest.java")
 if ($LASTEXITCODE -ne 0) { throw "Local runtime collaboration test compile failed." }
 
 Write-Host "[BASELINE] Run local runtime collaboration test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.LocalRuntimeCollaborationTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.LocalRuntimeCollaborationTest
 if ($LASTEXITCODE -ne 0) { throw "Local runtime collaboration test failed." }
 
 Write-Host "[BASELINE] Compile contract-driven subscription test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\ContractDrivenSubscriptionTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\ContractDrivenSubscriptionTest.java")
 if ($LASTEXITCODE -ne 0) { throw "Contract-driven subscription test compile failed." }
 
 Write-Host "[BASELINE] Run contract-driven subscription test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.ContractDrivenSubscriptionTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.ContractDrivenSubscriptionTest
 if ($LASTEXITCODE -ne 0) { throw "Contract-driven subscription test failed." }
 
 Write-Host "[BASELINE] Compile runtime coordination policy test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\RuntimeCoordinationPolicyTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\RuntimeCoordinationPolicyTest.java")
 if ($LASTEXITCODE -ne 0) { throw "Runtime coordination policy test compile failed." }
 
 Write-Host "[BASELINE] Run runtime coordination policy test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.RuntimeCoordinationPolicyTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.RuntimeCoordinationPolicyTest
 if ($LASTEXITCODE -ne 0) { throw "Runtime coordination policy test failed." }
 
 Write-Host "[BASELINE] Compile full closed-loop scenario test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\FullClosedLoopScenarioTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\FullClosedLoopScenarioTest.java")
 if ($LASTEXITCODE -ne 0) { throw "Full closed-loop scenario test compile failed." }
 
 Write-Host "[BASELINE] Run full closed-loop scenario test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.FullClosedLoopScenarioTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.FullClosedLoopScenarioTest
 if ($LASTEXITCODE -ne 0) { throw "Full closed-loop scenario test failed." }
 
 Write-Host "[BASELINE] Compile heterogeneous protocol adapter test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\HeterogeneousProtocolAdapterTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\HeterogeneousProtocolAdapterTest.java")
 if ($LASTEXITCODE -ne 0) { throw "Heterogeneous protocol adapter test compile failed." }
 
 Write-Host "[BASELINE] Run heterogeneous protocol adapter test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.HeterogeneousProtocolAdapterTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.HeterogeneousProtocolAdapterTest
 if ($LASTEXITCODE -ne 0) { throw "Heterogeneous protocol adapter test failed." }
 
 foreach ($testName in @('StructuredMissionContractTest','GoldenIdlEvidenceTest')) {
-  & $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\$testName.java")
+  & $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\$testName.java")
   if ($LASTEXITCODE -ne 0) { throw "$testName compile failed" }
-  & $javaExe -cp $classpath "integration.$testName"
+  & $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" -cp $classpath "integration.$testName"
   if ($LASTEXITCODE -ne 0) { throw "$testName failed" }
 }
 
 Write-Host "[BASELINE] Compile golden instance round-trip test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\GoldenInstanceRoundTripTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\GoldenInstanceRoundTripTest.java")
 if ($LASTEXITCODE -ne 0) { throw "Golden instance round-trip test compile failed." }
 
 Write-Host "[BASELINE] Run golden instance round-trip test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.GoldenInstanceRoundTripTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.GoldenInstanceRoundTripTest
 if ($LASTEXITCODE -ne 0) { throw "Golden instance round-trip test failed." }
 
 Write-Host "[BASELINE] Compile BML 5W contract test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\BmlFiveWContractTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\BmlFiveWContractTest.java")
 if ($LASTEXITCODE -ne 0) { throw "BML 5W contract test compile failed." }
 
 Write-Host "[BASELINE] Run BML 5W contract test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.BmlFiveWContractTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.BmlFiveWContractTest
 if ($LASTEXITCODE -ne 0) { throw "BML 5W contract test failed." }
 
 Write-Host "[BASELINE] Compile AEP84/STANAG4586 protocol adapter test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\Aep84ProtocolAdapterTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\Aep84ProtocolAdapterTest.java")
 if ($LASTEXITCODE -ne 0) { throw "AEP84 protocol adapter test compile failed." }
 
 Write-Host "[BASELINE] Run AEP84/STANAG4586 protocol adapter test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.Aep84ProtocolAdapterTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.Aep84ProtocolAdapterTest
 if ($LASTEXITCODE -ne 0) { throw "AEP84 protocol adapter test failed." }
 
 Write-Host "[BASELINE] Compile ROS2 DDS adapter test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\Ros2DdsAdapterTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\Ros2DdsAdapterTest.java")
 if ($LASTEXITCODE -ne 0) { throw "ROS2 DDS adapter test compile failed." }
 
 Write-Host "[BASELINE] Run ROS2 DDS adapter test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.Ros2DdsAdapterTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.Ros2DdsAdapterTest
 if ($LASTEXITCODE -ne 0) { throw "ROS2 DDS adapter test failed." }
 
 Write-Host "[BASELINE] Compile ROS2 live bridge test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\Ros2LiveBridgeTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\Ros2LiveBridgeTest.java")
 if ($LASTEXITCODE -ne 0) { throw "ROS2 live bridge test compile failed." }
 
 Write-Host "[BASELINE] Run ROS2 live bridge test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.Ros2LiveBridgeTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.Ros2LiveBridgeTest
 if ($LASTEXITCODE -ne 0) { throw "ROS2 live bridge test failed." }
 
 Write-Host "[BASELINE] Compile ROS2 inbound bridge test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\Ros2InboundBridgeTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\Ros2InboundBridgeTest.java")
 if ($LASTEXITCODE -ne 0) { throw "ROS2 inbound bridge test compile failed." }
 
 Write-Host "[BASELINE] Run ROS2 inbound bridge test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.Ros2InboundBridgeTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.Ros2InboundBridgeTest
 if ($LASTEXITCODE -ne 0) { throw "ROS2 inbound bridge test failed." }
 
 Write-Host "[BASELINE] Compile ROS2 bidirectional closed-loop test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\Ros2BidirectionalClosedLoopTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\Ros2BidirectionalClosedLoopTest.java")
 if ($LASTEXITCODE -ne 0) { throw "ROS2 bidirectional closed-loop test compile failed." }
 
 Write-Host "[BASELINE] Run ROS2 bidirectional closed-loop test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.Ros2BidirectionalClosedLoopTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.Ros2BidirectionalClosedLoopTest
 if ($LASTEXITCODE -ne 0) { throw "ROS2 bidirectional closed-loop test failed." }
 
 Write-Host "[BASELINE] Compile virtual traffic simulation test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\VirtualTrafficSimulationServiceTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\VirtualTrafficSimulationServiceTest.java")
 if ($LASTEXITCODE -ne 0) { throw "Virtual traffic simulation test compile failed." }
 
 Write-Host "[BASELINE] Run virtual traffic simulation test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.VirtualTrafficSimulationServiceTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.VirtualTrafficSimulationServiceTest
 if ($LASTEXITCODE -ne 0) { throw "Virtual traffic simulation test failed." }
 
 Write-Host "[BASELINE] Compile Agent runtime policy test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\AgentRuntimePolicyTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\AgentRuntimePolicyTest.java")
 if ($LASTEXITCODE -ne 0) { throw "Agent runtime policy test compile failed." }
 
 Write-Host "[BASELINE] Run Agent runtime policy test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.AgentRuntimePolicyTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.AgentRuntimePolicyTest
 if ($LASTEXITCODE -ne 0) { throw "Agent runtime policy test failed." }
 
 Write-Host "[BASELINE] Compile Agent policy model test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\AgentPolicyModelTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\AgentPolicyModelTest.java")
 if ($LASTEXITCODE -ne 0) { throw "Agent policy model test compile failed." }
 
 Write-Host "[BASELINE] Run Agent policy model test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.AgentPolicyModelTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.AgentPolicyModelTest
 if ($LASTEXITCODE -ne 0) { throw "Agent policy model test failed." }
 
 Write-Host "[BASELINE] Compile Agent policy variants test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\AgentPolicyVariantsTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\AgentPolicyVariantsTest.java")
 if ($LASTEXITCODE -ne 0) { throw "Agent policy variants test compile failed." }
 
 Write-Host "[BASELINE] Run Agent policy variants test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.AgentPolicyVariantsTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.AgentPolicyVariantsTest
 if ($LASTEXITCODE -ne 0) { throw "Agent policy variants test failed." }
 
 Write-Host "[BASELINE] Compile PolicyEvaluator test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\PolicyEvaluatorTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\PolicyEvaluatorTest.java")
 if ($LASTEXITCODE -ne 0) { throw "PolicyEvaluator test compile failed." }
 
 Write-Host "[BASELINE] Run PolicyEvaluator test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.PolicyEvaluatorTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.PolicyEvaluatorTest
 if ($LASTEXITCODE -ne 0) { throw "PolicyEvaluator test failed." }
 
 Write-Host "[BASELINE] Compile PolicyOptimizationService test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\PolicyOptimizationServiceTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\PolicyOptimizationServiceTest.java")
 if ($LASTEXITCODE -ne 0) { throw "PolicyOptimizationService test compile failed." }
 
 Write-Host "[BASELINE] Run PolicyOptimizationService test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.PolicyOptimizationServiceTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.PolicyOptimizationServiceTest
 if ($LASTEXITCODE -ne 0) { throw "PolicyOptimizationService test failed." }
 
 Write-Host "[BASELINE] Compile RL interface reservation test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\RLInterfaceReservationTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\RLInterfaceReservationTest.java")
 if ($LASTEXITCODE -ne 0) { throw "RL interface reservation test compile failed." }
 
 Write-Host "[BASELINE] Run RL interface reservation test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.RLInterfaceReservationTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.RLInterfaceReservationTest
 if ($LASTEXITCODE -ne 0) { throw "RL interface reservation test failed." }
 
 Write-Host "[BASELINE] Compile WorldModel test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\WorldModelTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\WorldModelTest.java")
 if ($LASTEXITCODE -ne 0) { throw "WorldModel test compile failed." }
 
 Write-Host "[BASELINE] Run WorldModel test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.WorldModelTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.WorldModelTest
 if ($LASTEXITCODE -ne 0) { throw "WorldModel test failed." }
 
 Write-Host "[BASELINE] Compile route planner test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\RoutePlannerTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\RoutePlannerTest.java")
 if ($LASTEXITCODE -ne 0) { throw "Route planner test compile failed." }
 
 Write-Host "[BASELINE] Run route planner test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.RoutePlannerTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.RoutePlannerTest
 if ($LASTEXITCODE -ne 0) { throw "Route planner test failed." }
 
 Write-Host "[BASELINE] Compile route feature selection test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\RouteFeatureSelectionTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\RouteFeatureSelectionTest.java")
 if ($LASTEXITCODE -ne 0) { throw "Route feature selection test compile failed." }
 
 Write-Host "[BASELINE] Run route feature selection test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.RouteFeatureSelectionTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.RouteFeatureSelectionTest
 if ($LASTEXITCODE -ne 0) { throw "Route feature selection test failed." }
 
 Write-Host "[BASELINE] Compile conflict resolver test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\ConflictResolverTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\ConflictResolverTest.java")
 if ($LASTEXITCODE -ne 0) { throw "Conflict resolver test compile failed." }
 
 Write-Host "[BASELINE] Run conflict resolver test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.ConflictResolverTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.ConflictResolverTest
 if ($LASTEXITCODE -ne 0) { throw "Conflict resolver test failed." }
 
 Write-Host "[BASELINE] Compile scenario library test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\ScenarioLibraryTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\ScenarioLibraryTest.java")
 if ($LASTEXITCODE -ne 0) { throw "Scenario library test compile failed." }
 
 Write-Host "[BASELINE] Run scenario library test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.ScenarioLibraryTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.ScenarioLibraryTest
 if ($LASTEXITCODE -ne 0) { throw "Scenario library test failed." }
 
 Write-Host "[BASELINE] Compile evaluation service test"
-& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\EvaluationServiceTest.java")
+& $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\EvaluationServiceTest.java")
 if ($LASTEXITCODE -ne 0) { throw "Evaluation service test compile failed." }
 
 Write-Host "[BASELINE] Run evaluation service test"
-& $javaExe "-Dfile.encoding=UTF-8" -cp $classpath integration.EvaluationServiceTest
+& $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.EvaluationServiceTest
 if ($LASTEXITCODE -ne 0) { throw "Evaluation service test failed." }
 
 Write-Host "[BASELINE] Start backend API on http://127.0.0.1:$port/api"
 $apiProcess = Start-Process -FilePath $javaExe `
-  -ArgumentList @("-Dfile.encoding=UTF-8", "-cp", $classpath, "server.FrontendApiServer", "$port") `
+  -ArgumentList @("-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8", "-cp", $classpath, "server.FrontendApiServer", "$port") `
   -WorkingDirectory $repoRoot `
   -RedirectStandardOutput $apiOut `
   -RedirectStandardError $apiErr `
