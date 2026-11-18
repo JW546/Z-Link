@@ -69,7 +69,7 @@ it("advances ten ticks per click by default, preserves intermediate topics and s
  await waitFor(()=>expect((advance as HTMLButtonElement).disabled).toBe(false));
  await user.click(advance);await user.click(advance);
  await screen.findByText('TICK 10');expect(backend.tickSimulation).toHaveBeenCalledTimes(10);expect(maxInflight).toBe(1);
- await user.selectOptions(screen.getByRole('combobox',{name:'查看 Tick'}),'1');expect(screen.getByText('topic/1')).toBeTruthy();
+ await user.selectOptions(screen.getByRole('combobox',{name:'查看 Tick'}),'1');expect(screen.getAllByText('topic/1').length).toBeGreaterThan(0);
  await user.selectOptions(screen.getByRole('combobox',{name:'查看 Tick'}),'current');
  await user.click(screen.getByRole('button',{name:'推进一阶段（10 tick）'}));
  await screen.findByText('TICK 13');expect(backend.tickSimulation).toHaveBeenCalledTimes(13);

@@ -1,0 +1,9 @@
+{
+  "archive": "backups\\frontend-before-simulation-20261118-160927.zip",
+  "sha256": "2840613400c789d9e9a6a01b860bfaf89bdd98b13e0fd985868bab6896ea1533",
+  "verifiedFileCount": 80,
+  "excluded": [
+    "node_modules"
+  ],
+  "restore": "先把当前 frontend 另存一份，再将 ZIP 内 frontend 目录解压覆盖到项目根目录；依赖可继续使用，必要时按 package-lock.json 重新安装。"
+}

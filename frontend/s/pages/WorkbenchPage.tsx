@@ -1,3 +1,4 @@
+import { SimulationEvidence } from "../components/SimulationEvidence";
 import { TickTopicFlow } from "../components/TickTopicFlow";
 import type { SimulationStage } from "../lib/simulationStage";
 import { SimulationTopology } from "../components/SimulationTopology";
@@ -582,16 +583,17 @@ export function WorkbenchPage({ view = "task" }: { view?: "task" | "simulation" 
     {experimentError && <p role="alert" className="sourceNote">场景操作失败：{experimentError}</p>}
   </div>;
   if (view === "simulation") return <div className="stackPage sceneWorkbench">
-    <header className="engineeringHeading"><span className="eyebrow">Z-LINK / VIRTUAL DISTRICT</span><h1>北碚区虚拟协同场景</h1><p>以西南大学、天生丽街和吾悦广场为地点锚点，沿真实道路连接建立校园周边仿真。每次手动推进 tick，更新模拟路况、灯态、设备与 DDS 证据。</p></header>
-    {!simulationState.running && <section className="cardPanel sceneIdle"><h2>场景尚未运行</h2><p>下方已载入西南大学周边真实道路拓扑。点击“启动仿真”运行校园场景实验；无需浏览器定位。启动后保持 tick 0，手动推进后更新交通状态与 DDS 证据。</p></section>}
+    <header className="engineeringHeading"><span className="eyebrow">Z-LINK / SIMULATION LAB</span><h1>让每一次协同，都有迹可循<span className="labHeadingDot">.</span></h1><p>在虚拟环境中输入任务、运行多设备协同，沿消息证据追溯冲突消解与路线决策。</p></header>
+    {!simulationState.running && <section className="cardPanel sceneIdle"><span className="labStatusDot"/><div><h2>场景尚未运行</h2><p>输入任务后载入场景，再逐步推进或连续运行。所有消息与决策均来自当前仿真服务。</p></div><span className="labEnvironment">校园道路环境 · 虚拟设备</span></section>}
     {experimentError && <p role="alert" className="sourceNote">场景运行失败：{experimentError}</p>}
     <form className="cardPanel sceneMissionInput" onSubmit={event=>{event.preventDefault();runAction(()=>startSimulation(inputText));}}>
-      <label htmlFor="scene-mission">输入场景任务（自动识别起点和终点）</label>
+      <label htmlFor="scene-mission"><span className="labStep">01 / INTENT</span> 描述你的协同任务</label>
       <textarea id="scene-mission" aria-label="场景任务" value={inputText} disabled={autoRun||simulationTickBusy} onChange={event=>setInputText(event.target.value)} placeholder="例如：从天生丽街到吾悦广场，优先安全，让无人机和路侧单元协同"/>
       <div className="commandBar"><button type="submit" disabled={autoRun||simulationTickBusy||!inputText.trim()}>识别任务并载入场景</button><button type="button" className="ghostButton" disabled={autoRun||simulationTickBusy} onClick={()=>setInputText("从西南大学到吾悦广场，遇到拥堵请无人机和路侧单元协同")}>填入校园示例任务</button><button type="button" disabled={!simulationState.running||simulationTickBusy&&!autoRun} onClick={()=>setAutoRun(value=>!value)}>{autoRun?"暂停连续运行":"连续运行"}</button></div>
-      <small>独立场景文件：swu-neighborhood.json。可识别地点：西南大学、天生丽街、吾悦广场；超出文件范围会报错。载入后停在 tick 0；默认每次推进 10 tick（50 秒仿真时间），减少点击。每个 tick 都执行协同并保留消息，到达后提前停止；也可点击连续运行。</small>
+      <small>支持西南大学、天生丽街、吾悦广场。载入后停在 tick 0；每 tick 对应 5 秒仿真时间，到达终点后停止。</small>
     </form>
     <VirtualTrafficSimulationPanel scenarios={simulationScenarios.filter(s=>s.scenarioId==="beibei-district")} state={simulationState} tickResult={simulationTick} ddsEvents={simulationDdsEvents} mapData={beibeiMap} selectedScenario={selectedSimulationScenario} setSelectedScenario={setSelectedSimulationScenario} onStart={() => runAction(() => startSimulation(inputText))} onTick={() => runAction(()=>tickSimulation(advanceCount))} advanceCount={advanceCount} onAdvanceCount={setAdvanceCount} stages={simulationStages} tickBusy={simulationTickBusy||autoRun} onStop={() => runAction(stopSimulation)} />
+    <SimulationEvidence events={simulationDdsEvents} state={simulationState} tickResult={simulationTick}/>
     <JsonInspector className="cardPanel" title="当前任务的 DSL、IDL 与消息记录" value={{intent:asMap(simulationState.world).naturalLanguageTask,ddsMessages:simulationDdsEvents}}/>
   </div>;
   return <div className="stackPage engineeringExperiments">

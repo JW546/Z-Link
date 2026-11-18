@@ -19,14 +19,13 @@ function Layout({ children }: { children: ReactNode }) {
   const user = useAppStore(s => s.currentUser);
   const logout = useAppStore(s => s.logout);
   const [toolsOpen, setToolsOpen] = useState(false);
-  return <div className="appShell vehicleShell">
+  return <div className="appShell vehicleShell simulationShell">
     <header className="topbar vehicleTopbar">
-      <Link className="brandBlock" to="/workbench"><img className="brandLogo" src="/z-link-logo.png" alt="Z-Link"/><div><strong>Z-Link</strong><span>智通无阻</span></div></Link>
+      <Link className="brandBlock" to="/simulation"><img className="brandLogo" src="/z-link-logo.png" alt="Z-Link"/><div><strong>Z-Link</strong><span>智通无阻 · 协同仿真实验室</span></div></Link>
       <nav className="vehicleNav" aria-label="主要导航">
-        <NavLink to="/workbench">行程导航</NavLink>
-        <NavLink to="/simulation">虚拟场景</NavLink>
-        <NavLink to="/topics">协同感知</NavLink>
-        <NavLink to="/missions">行程记录</NavLink>
+        <NavLink to="/simulation">仿真工作台</NavLink>
+        <NavLink to="/policy">策略评估</NavLink>
+        <NavLink to="/logs">运行日志</NavLink>
       </nav>
       <div className="topbarActions"><span className="vehicleConnection"><i className={health?.mode === "remote" && health.ok ? "online" : ""}/>{health?.mode === "remote" && health.ok ? "服务已连接" : health?.mode?.startsWith("mock") ? "离线预览" : "服务未连接"}</span><button className="ghostButton" aria-label="设置与工具" aria-expanded={toolsOpen} onClick={() => setToolsOpen(!toolsOpen)}>设置</button></div>
     </header>
@@ -67,9 +66,9 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/" element={<Navigate to="/workbench" replace />} />
-      <Route path="/overview" element={<RequireAuth><Navigate to="/workbench" replace /></RequireAuth>} />
-      <Route path="/workbench" element={<RequireAuth><WorkbenchPage /></RequireAuth>} />
+      <Route path="/" element={<Navigate to="/simulation" replace />} />
+      <Route path="/overview" element={<RequireAuth><Navigate to="/simulation" replace /></RequireAuth>} />
+      <Route path="/workbench" element={<RequireAuth><Navigate to="/simulation" replace /></RequireAuth>} />
       <Route path="/simulation" element={<RequireAuth><WorkbenchPage view="simulation" /></RequireAuth>} />
       <Route path="/missions" element={<RequireAuth><TripHistoryPage /></RequireAuth>} />
       <Route path="/mission-archive" element={<RequireAuth><MissionsPage /></RequireAuth>} />
@@ -77,13 +76,13 @@ export default function App() {
       <Route path="/dds" element={<RequireAuth><CommunicationsPage /></RequireAuth>} />
       <Route path="/devices" element={<RequireAuth><CommunicationsPage /></RequireAuth>} />
       <Route path="/agents" element={<RequireAuth><CommunicationsPage /></RequireAuth>} />
-      <Route path="/conflict" element={<RequireAuth><Navigate to="/workbench" replace /></RequireAuth>} />
+      <Route path="/conflict" element={<RequireAuth><Navigate to="/simulation" replace /></RequireAuth>} />
       <Route path="/policy" element={<RequireAuth><WorkbenchPage view="experiments" /></RequireAuth>} />
       <Route path="/logs" element={<RequireAuth><LogsPage /></RequireAuth>} />
       <Route path="/capabilities" element={<RequireAuth><CapabilitiesPage /></RequireAuth>} />
       <Route path="/users" element={<RequireAuth><UsersPage /></RequireAuth>} />
       <Route path="/settings" element={<RequireAuth><SettingsPage /></RequireAuth>} />
-      <Route path="*" element={<Navigate to="/workbench" replace />} />
+      <Route path="*" element={<Navigate to="/simulation" replace />} />
     </Routes>
   );
 }
