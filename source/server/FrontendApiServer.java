@@ -117,6 +117,7 @@ public class FrontendApiServer {
         server.createContext("/api/simulation/environment", withCors(FrontendApiServer::simulationEnvironment));
         server.createContext("/api/simulation/scenarios", withCors(FrontendApiServer::simulationScenarios));
         server.createContext("/api/simulation/start", withCors(FrontendApiServer::simulationStart));
+        server.createContext("/api/simulation/causality", withCors(FrontendApiServer::simulationCausality));
         server.createContext("/api/simulation/tick", withCors(FrontendApiServer::simulationTick));
         server.createContext("/api/simulation/stop", withCors(FrontendApiServer::simulationStop));
         server.createContext("/api/simulation/state", withCors(FrontendApiServer::simulationState));
@@ -755,6 +756,17 @@ public class FrontendApiServer {
         response.put("ok", true);
         response.put("message", "Virtual traffic collaboration simulation started.");
         sendJson(exchange, 200, response);
+    }
+
+    private static void simulationCausality(HttpExchange exchange) throws IOException {
+        requireMethod(exchange, "POST");
+        JsonObject body = requestJson(exchange);
+        long seed = body.has("seed") ? body.get("seed").getAsLong() : 42;
+        String closed = body.has("closedRoute") ? body.get("closedRoute").getAsString() : "A";
+        double confidence = body.has("confidence") ? body.get("confidence").getAsDouble() : .95;
+        int delay = body.has("releaseTick") ? body.get("releaseTick").getAsInt() : 3;
+        int ttl = body.has("ttlTicks") ? body.get("ttlTicks").getAsInt() : 8;
+        sendJson(exchange, 200, new simulation.CommunicationCausalityExperiment().compare(seed,closed,confidence,delay,ttl));
     }
 
     private static void simulationTick(HttpExchange exchange) throws IOException {

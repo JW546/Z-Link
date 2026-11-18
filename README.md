@@ -100,3 +100,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\test_baseline.ps1
 ## 完整实例与协议映射
 
 参见 [完整任务实例与字段映射](docs/golden-instance-and-field-mapping.md)，运行 `tools/run_golden_instance_demo.ps1` 生成可核验的四协议 IDL 实例证据。
+
+## 通信因果对照实验
+
+参见 [消息如何改变自车决策](docs/communication-causality-experiment.md)。支持正常、阻断和延迟投递的同条件对照，追溯实际消息、设备局部认知、候选评分与执行回执。

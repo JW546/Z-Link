@@ -251,6 +251,8 @@ public class VirtualTrafficSimulationService {
         finalDecision.put("route", finalRoute);
         finalDecision.put("explanation", explanation);
         finalDecision.put("owner", "CAR-CQ-001");
+        finalDecision.put("knowledgeScope", "global_world_model_with_received_messages");
+        finalDecision.put("causalityVerified", false);
         finalDecision.put("tick", world.tick);
         finalDecision.put("ddsTopic", VirtualDDSMessageBus.TOPIC_FINAL_DECISION);
         finalDecision.put("replanningTriggered", conflict.get("whetherReplanningTriggered"));

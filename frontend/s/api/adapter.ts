@@ -805,6 +805,9 @@ export const backend = {
     return simulationRequest("/simulation/start",{scenarioId,missionIntent,dslContract,structuredContract,origin,destination});
   },
 
+  async compareCommunication(parameters: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return simulationRequest("/simulation/causality", parameters);
+  },
   async tickSimulation(): Promise<Record<string, unknown>> {
     return simulationRequest("/simulation/tick",{});
   },

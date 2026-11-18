@@ -1,3 +1,4 @@
+import { CausalityPanel } from "../components/CausalityPanel";
 import { SimulationEvidence } from "../components/SimulationEvidence";
 import { TickTopicFlow } from "../components/TickTopicFlow";
 import type { SimulationStage } from "../lib/simulationStage";
@@ -584,6 +585,8 @@ export function WorkbenchPage({ view = "task" }: { view?: "task" | "simulation" 
   </div>;
   if (view === "simulation") return <div className="stackPage sceneWorkbench">
     <header className="engineeringHeading"><span className="eyebrow">Z-LINK / SIMULATION LAB</span><h1>让每一次协同，都有迹可循<span className="labHeadingDot">.</span></h1><p>在虚拟环境中输入任务、运行多设备协同，沿消息证据追溯冲突消解与路线决策。</p></header>
+    <CausalityPanel/>
+    <details className="cardPanel campusExploration" open><summary>校园场景与通信工程记录（全局路况模型，非消息因果对照）</summary>
     {!simulationState.running && <section className="cardPanel sceneIdle"><span className="labStatusDot"/><div><h2>场景尚未运行</h2><p>输入任务后载入场景，再逐步推进或连续运行。所有消息与决策均来自当前仿真服务。</p></div><span className="labEnvironment">校园道路环境 · 虚拟设备</span></section>}
     {experimentError && <p role="alert" className="sourceNote">场景运行失败：{experimentError}</p>}
     <form className="cardPanel sceneMissionInput" onSubmit={event=>{event.preventDefault();runAction(()=>startSimulation(inputText));}}>
@@ -595,6 +598,7 @@ export function WorkbenchPage({ view = "task" }: { view?: "task" | "simulation" 
     <VirtualTrafficSimulationPanel scenarios={simulationScenarios.filter(s=>s.scenarioId==="beibei-district")} state={simulationState} tickResult={simulationTick} ddsEvents={simulationDdsEvents} mapData={beibeiMap} selectedScenario={selectedSimulationScenario} setSelectedScenario={setSelectedSimulationScenario} onStart={() => runAction(() => startSimulation(inputText))} onTick={() => runAction(()=>tickSimulation(advanceCount))} advanceCount={advanceCount} onAdvanceCount={setAdvanceCount} stages={simulationStages} tickBusy={simulationTickBusy||autoRun} onStop={() => runAction(stopSimulation)} />
     <SimulationEvidence events={simulationDdsEvents} state={simulationState} tickResult={simulationTick}/>
     <JsonInspector className="cardPanel" title="当前任务的 DSL、IDL 与消息记录" value={{intent:asMap(simulationState.world).naturalLanguageTask,ddsMessages:simulationDdsEvents}}/>
+    </details>
   </div>;
   return <div className="stackPage engineeringExperiments">
     <header className="engineeringHeading"><span className="eyebrow">ENGINEERING / VALIDATION</span><h1>实验与评估</h1><p>对照 baseline、观察故障后的重规划，再检查策略优化结果。实验结果按当前后端响应展示。</p></header>
