@@ -1,7 +1,7 @@
 {
   "mission": {
     "missionId": "MSN-GOLDEN-001",
-    "naturalLanguage": "无人机 UAV-CQ-007 侦察 A 区，无人机 UAV-AEP84-001 巡检 A 区，自车 CAR-CQ-001 在5分钟内将患者送到医院，邻车 PEER-CAR-031 协同避让，优先安全。",
+    "naturalLanguage": "无人机 UAV-CQ-007 侦察 A 区，无人机 UAV-AEP84-001 巡检 A 区，自车 CAR-CQ-001 从实验起点出发在5分钟内将患者送到西南大学附属医院，邻车 PEER-CAR-031 协同避让，优先安全。",
     "who": [
       "UAV-CQ-007",
       "UAV-AEP84-001",
@@ -11,7 +11,14 @@
     "what": "forward_recon_and_dynamic_reroute",
     "where": "hospital",
     "when": "within_5_minutes",
-    "why": "safety_first"
+    "why": "safety_first",
+    "source": "实验起点",
+    "sourceCoordinates": {
+      "latitude": 29.56,
+      "longitude": 106.55,
+      "coordinateSystem": "WGS84"
+    },
+    "sampleStatusTimestampMs": 1794643260000
   },
   "devices": [
     {
@@ -22,7 +29,7 @@
         "agentId": "UAV-CQ-007",
         "role": "UAV",
         "protocol": "DJI-STYLE",
-        "timestamp": 1750000000000,
+        "timestamp": 1794643260000,
         "route": "route_C_aerial_scout",
         "x": 13.0,
         "y": 9.0,
@@ -56,7 +63,7 @@
         "agentId": "UAV-AEP84-001",
         "role": "UAV",
         "protocol": "AEP84-STANAG4586",
-        "timestamp": 1750000000000,
+        "timestamp": 1794643260000,
         "route": "route_B_emergency_bypass",
         "x": 29.594,
         "y": 106.57,
@@ -106,7 +113,7 @@
         "agentId": "CAR-CQ-001",
         "role": "EGO_CAR",
         "protocol": "ROS2-DDS",
-        "timestamp": 1750000000000,
+        "timestamp": 1794643260000,
         "route": "route_D_emergency_green_wave",
         "x": 10.0,
         "y": 6.0,
@@ -121,7 +128,7 @@
         "topic": "/urban/vehicle/telemetry",
         "idlType": "urban::VehicleTelemetry",
         "node": "CAR-CQ-001",
-        "stamp": 1750000000000,
+        "stamp": 1794643260000,
         "pose": {
           "x": 10.0,
           "y": 6.0,
@@ -142,7 +149,7 @@
         "agentId": "PEER-CAR-031",
         "role": "PEER_CAR",
         "protocol": "GENERIC-PRIVATE-JSON",
-        "timestamp": 1750000000000,
+        "timestamp": 1794643260000,
         "route": "route_A_main_road",
         "x": 12.0,
         "y": 7.0,
@@ -168,7 +175,7 @@
           "battery": 90.0,
           "rateHz": 2.0,
           "missionStatus": "EXECUTING",
-          "timestamp": 1750000000000
+          "timestamp": 1794643260000
         },
         "compatibility_note": "Mapped from private peer-car JSON into unified DDS status."
       }

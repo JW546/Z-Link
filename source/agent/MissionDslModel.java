@@ -160,7 +160,7 @@ public class MissionDslModel {
      */
     public Map<String, Object> fiveW() {
         Map<String, Object> w = new LinkedHashMap<String, Object>();
-        w.put("who", devices);
+        w.put("who", deviceActions.isEmpty() ? devices : deviceActions.stream().map(action->String.valueOf(action.get("actor"))).distinct().toList());
         w.put("what", taskType);
         Map<String, Object> where = new LinkedHashMap<String, Object>();
         where.put("from", source);

@@ -66,4 +66,19 @@ public final class RuntimeStatusIdl {
     }
     private static void boundedString(Object value,String key){if(!(value instanceof String)||((String)value).isBlank()||((String)value).getBytes(java.nio.charset.StandardCharsets.UTF_8).length>64)throw new IllegalArgumentException("Invalid IDL string<64>: "+key);}
     private static void uint32(Object value,String key){if(!(value instanceof Number)||!Double.isFinite(((Number)value).doubleValue())||((Number)value).doubleValue()<0||((Number)value).doubleValue()>0xffff_ffffL||((Number)value).doubleValue()!=((Number)value).longValue())throw new IllegalArgumentException("Invalid IDL uint32: "+key);}
+
+    /** Inverse IDL projection for adapter round trips; absent vendor extensions stay unavailable. */
+    @SuppressWarnings("unchecked") public static Map<String,Object> decode(Map<String,Object> message) {
+        validate(message);
+        Map<String,Object> result=new LinkedHashMap<>();
+        for(String[] field:FIELDS)result.put(field[1],message.get(field[0]));
+        Map<String,Object> header=(Map<String,Object>)message.get("header");
+        result.put("timestamp",Instant.parse((String)header.get("timestamp_iso8601")).toEpochMilli());
+        if("AEP84-STANAG4586".equals(result.get("protocol"))){
+            if(!"ENU:29.56,106.55,0".equals(header.get("frame_id")))throw new IllegalArgumentException("Unsupported inverse projection frame");
+            result.put("x",29.56+Math.toDegrees(((Number)message.get("position_y_m")).doubleValue()/6378137));
+            result.put("y",106.55+Math.toDegrees(((Number)message.get("position_x_m")).doubleValue()/(6378137*Math.cos(Math.toRadians(29.56)))));
+        }
+        return result;
+    }
 }

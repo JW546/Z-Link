@@ -27,7 +27,9 @@ public class GoldenIdlEvidenceTest {
             if(!Objects.equals(record.get("missionId"),contract.get("missionId"))||!Objects.equals(((Map<String,Object>)record.get("taskAction")).get("actor"),unified.get("agentId")))throw new AssertionError("device status is not bound to its task action");
             Map<String,Object> restored = registry.normalizeStatus((String)record.get("protocol"), (Map<String,Object>)record.get("nativeRestored"));
             for (String key : Arrays.asList("agentId","role","route","x","y","z","speed","battery","rateHz","missionStatus"))
-                if (!Objects.equals(unified.get(key),restored.get(key))) throw new AssertionError(record.get("protocol")+" round trip "+key);
+                if (!(unified.get(key) instanceof Number && restored.get(key) instanceof Number
+                    ? Math.abs(((Number)unified.get(key)).doubleValue()-((Number)restored.get(key)).doubleValue())<1e-9
+                    : Objects.equals(unified.get(key),restored.get(key)))) throw new AssertionError(record.get("protocol")+" round trip "+key);
             Map<String,Object> header = (Map<String,Object>)message.get("header");
             if (header.size()!=6 || header.containsValue(null)) throw new AssertionError("complete header");
         }

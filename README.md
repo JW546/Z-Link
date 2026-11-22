@@ -108,3 +108,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\test_baseline.ps1
 ## 校园局部认知与通信因果验证
 
 校园场景现已使用实际接收观测和本地感知规划路线。参见 [校园道路消息因果验证](docs/campus-local-causality.md)：同一张校园地图比较正常、阻断和延迟投递，核查认知、候选路线和执行回执。
+
+## 老师要求的独立交付材料
+
+运行 `powershell -NoProfile -ExecutionPolicy Bypass -File tools/prepare_teacher_delivery.ps1`，在 `artifacts/teacher-delivery` 生成完整任务和四台设备的统一IDL消息、四协议映射表、5W与动作说明及六组测试日志。本入口不启动仿真或网页。
