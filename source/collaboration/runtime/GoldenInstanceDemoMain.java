@@ -44,10 +44,9 @@ public class GoldenInstanceDemoMain {
         bundle.put("contract", contract.toMap()); bundle.put("devices", evidence);
         List<String> requiredAgents=evidence.stream().map(item->(String)((Map<String,Object>)((Map<String,Object>)item).get("unified")).get("agentId")).toList();
         bundle.put("unifiedTask",Map.of("idlType","urban::RuntimeIntentContract","idlMessage",RuntimeContractIdl.encode(contract,requiredAgents)));
-        TeacherDeliveryWriter.write(bundle);
         Path output = Paths.get("artifacts/golden-instance-evidence.json");
         Files.createDirectories(output.getParent());
         Files.writeString(output, gson.toJson(bundle), StandardCharsets.UTF_8);
-        System.out.println("[PASS] Complete contract and four IDL messages: " + output.toAbsolutePath());
+        System.out.println("[OUTPUT] Fixture-derived task contract and four status IDL JSON instances: " + output.toAbsolutePath());
     }
 }

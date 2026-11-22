@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Golden-instance validation for questions 2 and 3.
+ * Fixture-based validation of supported protocol adapter fields.
  *
  * <p>One mission is expressed as four vendor-native frames and one unified message. For each of
  * the four runtime protocols this test turns the unified status into the native frame and back,
@@ -57,7 +57,7 @@ public class GoldenInstanceRoundTripTest {
                                               Map<String, Object> unified, Map<String, Object> nativeFrame) {
         if ("DJI-STYLE".equals(protocol)) {
             require("DJI_OSDK_TELEMETRY".equals(nativeFrame.get("frameType")),
-                "DJI native frame uses OSDK telemetry");
+                "DJI-style fixture carries the adapter telemetry frame marker");
             require(agentId.equals(nativeFrame.get("uavId")), "DJI native frame carries UAV id");
             require(numEquals(nativeFrame.get("speedMps"), unified.get("speed")),
                 "DJI native frame carries speed");
@@ -73,7 +73,7 @@ public class GoldenInstanceRoundTripTest {
             require(agentId.equals(nativeFrame.get("device_id")),
                 "generic native frame carries device id");
         } else if ("AEP84-STANAG4586".equals(protocol)) {
-            require("20".equals(nativeFrame.get("messageType")), "AEP84 native frame is Message #20");
+            require("20".equals(nativeFrame.get("messageType")), "AEP84 subset fixture carries messageType 20");
             require(agentId.equals(nativeFrame.get("vehicleId")), "AEP84 native frame carries vehicle id");
         } else {
             throw new IllegalStateException("Unknown protocol in golden instance: " + protocol);
@@ -103,7 +103,8 @@ public class GoldenInstanceRoundTripTest {
     private static void printEvidence(Map<String, Object> mission,
                                       List<?> devices,
                                       ProtocolAdapterRegistry registry) {
-        System.out.println("===== golden instance evidence =====");
+        System.out.println("===== Adapter round-trip fixture data =====");
+        System.out.println("Scope: supported adapter fields; fixture coordinates shown in adapter representation. IDL coordinate normalization is checked separately.");
         System.out.println("mission  : " + string(mission.get("missionId"))
             + " " + string(mission.get("naturalLanguage")));
         for (Object item : devices) {

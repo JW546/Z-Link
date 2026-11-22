@@ -8,11 +8,11 @@ import java.time.Instant;
 import java.util.*;
 import java.util.regex.Pattern;
 
-public class TeacherRequirementsTest {
+public class TaskContractConsistencyTest {
  @SuppressWarnings("unchecked") public static void main(String[] args)throws Exception {
   GoldenInstanceDemoMain.main(args);
   var gson=new Gson();
-  Map<String,Object> bundle=gson.fromJson(Files.readString(Path.of("artifacts/teacher-delivery/01-complete-instance.json")),Map.class);
+  Map<String,Object> bundle=gson.fromJson(Files.readString(Path.of("artifacts/golden-instance-evidence.json")),Map.class);
   Map<String,Object> contract=(Map<String,Object>)bundle.get("contract");
   Map<String,Object> task=(Map<String,Object>)((Map<String,Object>)bundle.get("unifiedTask")).get("idlMessage");
   String idl=Files.readString(Path.of("idl/urban_intent_collaboration.idl"));
@@ -34,8 +34,7 @@ public class TeacherRequirementsTest {
   }
   var missingOrigin=MissionDslModel.fromText("无人车前往医院","MISSING");
   try{RuntimeContractIdl.encode(missingOrigin,List.of("CAR-1"));throw new AssertionError("missing origin accepted");}catch(IllegalArgumentException expected){}
-  check(Files.exists(Path.of("artifacts/teacher-delivery/03-field-mapping.md")),"field mapping delivered");
-  System.out.println("[PASS] Teacher requirements: complete task/status IDL instances, 5W actions, deadline and consistent mission binding");
+  System.out.println("[PASS] Task/status IDL field coverage, action actors, deadline and mission binding consistency (fixture-based validation)");
  }
  private static void check(boolean valid,String reason){if(!valid)throw new AssertionError(reason);}
 }

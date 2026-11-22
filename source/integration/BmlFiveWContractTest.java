@@ -24,7 +24,7 @@ public class BmlFiveWContractTest {
         testLiveLocationOverridesDefaultOrigin();
         testPublishedDdsEvidenceCarriesLiveOrigin();
         testSchemaDeclaresStructuredWhatAndWhen();
-        System.out.println("[PASS] BML 5W contract test passed.");
+        System.out.println("[PASS] BML-inspired 5W task contract validation (test inputs).");
     }
 
     @SuppressWarnings("unchecked")
@@ -57,8 +57,8 @@ public class BmlFiveWContractTest {
         coordinates.put("longitude", 106.4012);
         Map<String, Object> contract = MissionDslModel.fromText(
             "我要去西南大学附属医院，避开拥堵", "MSN-GPS-001", "浏览器实时定位", coordinates).toMap();
-        require("浏览器实时定位".equals(contract.get("source")), "live location replaces the default sample origin in the DSL contract");
-        require(coordinates.equals(contract.get("sourceCoordinates")), "DSL contract exposes live latitude and longitude");
+        require("浏览器实时定位".equals(contract.get("source")), "injected origin replaces the default sample origin in the DSL contract");
+        require(coordinates.equals(contract.get("sourceCoordinates")), "DSL contract preserves injected latitude and longitude");
         Map<String, Object> routeRequirement = (Map<String, Object>) contract.get("routeRequirement");
         require(coordinates.equals(routeRequirement.get("sourceCoordinates")), "route requirement carries live source coordinates");
     }
@@ -75,7 +75,7 @@ public class BmlFiveWContractTest {
             QosPolicyModel.create("cabin/passenger/intent.dsl", true, "live location contract"));
         Map<String, Object> payload = (Map<String, Object>) event.get("payload");
         require(payload != null && coordinates.equals(payload.get("sourceCoordinates")),
-            "published DDS payload includes live origin coordinates");
+            "publish event payload preserves injected origin coordinates");
     }
 
     private static void testSchemaDeclaresStructuredWhatAndWhen() throws Exception {
