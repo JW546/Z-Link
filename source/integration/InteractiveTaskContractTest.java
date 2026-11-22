@@ -67,7 +67,7 @@ public class InteractiveTaskContractTest {
     }
     private static void verifyDraft(Path file,String text) throws Exception {
         StringWriter output = new StringWriter();
-        TaskContractCliMain.run(new BufferedReader(new StringReader(text+"\n")),new PrintWriter(output),file,Instant.now());
+        TaskContractCliMain.run(new BufferedReader(new StringReader(text+"\n")),new PrintWriter(output),file,Instant.now(),java.util.Map.of());
         var root=JsonParser.parseString(Files.readString(file)).getAsJsonObject();
         var contract=root.getAsJsonObject("contract");
         check(root.get("status").getAsString().equals("AWAITING_CONTEXT_OR_CLARIFICATION"),"draft status");

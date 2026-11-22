@@ -9,7 +9,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.regex.*;
 
-/** Interactive task-contract generation; never synthesizes device observations. */
+/** Interactive task generation with an explicitly labelled software simulation context. */
 public final class TaskContractCliMain {
     public static void main(String[] args) throws Exception {
         var console = System.console();
@@ -31,13 +31,15 @@ public final class TaskContractCliMain {
     }
 
     public static void run(BufferedReader input, PrintWriter output, Path file, Instant issuedAt) throws IOException {
-        run(input, output, file, issuedAt, Map.of());
+        run(input, output, file, issuedAt, SimulatedTaskEvidence.context());
     }
 
     /** Context is supplied by the integrating device, never inferred as measured telemetry. */
     public static void run(BufferedReader input, PrintWriter output, Path file, Instant issuedAt,
                            Map<String,Object> context) throws IOException {
-        output.println("输入一句自然语言任务即可。未提供的定位、设备身份等信息由运行上下文补齐；当前未接入的信息将明确标记为待补充。此入口不发布消息，不生成设备状态。");
+        boolean simulated="SIMULATED_CONTEXT".equals(context.get("sourceType"));
+        output.println(simulated ? "输入一句自然语言任务即可。当前使用软件模拟设备身份、位置和状态；未指定时限时采用明确标注的10分钟策略。此入口生成消息实例和适配校验，不实际发布消息。"
+            : "输入一句自然语言任务即可。缺少的运行上下文将标记为待补充；此入口不实际发布消息。");
         String text = ask(input, output, "请输入任务：");
         String missionId = "MSN-" + UUID.randomUUID();
         Map<String,Object> coordinates = new LinkedHashMap<>();
@@ -52,11 +54,17 @@ public final class TaskContractCliMain {
         boolean hasDuration = duration.find();
         if(hasDuration && Long.parseLong(duration.group(1)) <= 0) throw new IllegalArgumentException("任务时限必须大于0");
         boolean hasDeadline = Pattern.compile("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:Z|[+-]\\d{2}:\\d{2})").matcher(text).find();
+        boolean policyTime=!hasDuration && !hasDeadline && context.get("defaultTimeLimitMinutes") instanceof Number;
         MissionDslModel contract = MissionDslModel.fromText(text, missionId, origin, coordinates, issuedAt);
         // Remove parser fallbacks for absent user/context facts.
         contract.source = origin;
         contract.routeRequirement.put("source",origin);
-        if(!hasDuration && !hasDeadline) {
+        if(policyTime) {
+            contract.timeLimitMinutes=((Number)context.get("defaultTimeLimitMinutes")).intValue();
+            if(contract.timeLimitMinutes<=0)throw new IllegalArgumentException("运行上下文的时限策略无效");
+            contract.deadlineIso8601=issuedAt.plusSeconds(contract.timeLimitMinutes*60L).toString();
+            contract.routeRequirement.put("timeLimitMinutes",contract.timeLimitMinutes);
+        } else if(!hasDuration && !hasDeadline) {
             contract.deadlineIso8601 = null;
             contract.timeLimitMinutes = 0;
             contract.routeRequirement.put("timeLimitMinutes",null);
@@ -70,12 +78,17 @@ public final class TaskContractCliMain {
             contract.deviceActions.add(action);
         }
         List<String> pending = new ArrayList<>();
+        if(simulated && origin!=null && !origin.equals(context.get("origin"))) {
+            pending.add("originCoordinates: 用户指定起点尚未与模拟地图位置匹配，不沿用当前定位");
+            contract.sourceCoordinates.clear();contract.routeRequirement.remove("sourceCoordinates");
+        }
         if(coordinates.isEmpty())pending.add("originCoordinates: 等待设备定位或地图上下文");
-        if(!hasDuration && !hasDeadline)pending.add("deadline: 用户未指定，尚未应用时限策略");
+        if(!hasDuration && !hasDeadline && !policyTime)pending.add("deadline: 用户未指定，尚未应用时限策略");
         Set<String> actors = new LinkedHashSet<>();
         if(contract.deviceActions.isEmpty())pending.add("deviceActions: 未识别到明确动作");
         for (Map<String,Object> action : contract.deviceActions) {
             String actor = String.valueOf(action.get("actor"));
+            if(simulated) {actor=SimulatedTaskEvidence.bindActor(actor);action.put("actor",actor);}
             if(context.get("agentId") instanceof String && List.of("SELF","自车","无人车").contains(actor)) {
                 actor=(String)context.get("agentId"); action.put("actor",actor);
             }
@@ -90,21 +103,34 @@ public final class TaskContractCliMain {
             actors.add(actor);
         }
         contract.missingInfoHints = pending;
+        contract.devices=actors.stream().map(actor->actor.startsWith("UAV-")?"无人机":actor.startsWith("PEER-CAR-")?"邻车":actor.startsWith("RSU-")?"RSU":"无人车").distinct().toList();
+        contract.collaborationRequirement.put("devices",contract.devices);
         Map<String,Object> contractMap = contract.toMap();
-        if(!hasDuration && !hasDeadline) {
+        if(!hasDuration && !hasDeadline && !policyTime) {
             contractMap.put("timeLimitMinutes",null);
             @SuppressWarnings("unchecked") Map<String,Object> fiveW=(Map<String,Object>)contractMap.get("fiveW");
             fiveW.put("when",null);
         }
         Map<String,Object> bundle = new LinkedHashMap<>();
         bundle.put("dataSource","TERMINAL_USER_INPUT");
-        bundle.put("scope","Task contract generation only; no device telemetry or message delivery is asserted.");
+        bundle.put("scope",simulated?"User task plus explicitly simulated device snapshots; no DDS delivery or device execution asserted.":"Task contract generation only; no device telemetry or message delivery asserted.");
+        bundle.put("fieldSources",Map.of("originalText","USER_INPUT","originCoordinates",simulated?"SIMULATED_CONTEXT":"RUNTIME_CONTEXT",
+            "deadline",hasDuration||hasDeadline?"USER_INPUT":policyTime?"CONTEXT_DEADLINE_POLICY":"UNSPECIFIED",
+            "actorBinding",simulated?"USER_DEVICE_IDS_OR_SIMULATED_ROLE_BINDING":"USER_INPUT_OR_RUNTIME_CONTEXT"));
         bundle.put("runtimeContext",context);
         bundle.put("status",pending.isEmpty()?"READY_FOR_IDL_ENCODING":"AWAITING_CONTEXT_OR_CLARIFICATION");
         bundle.put("pendingFields",pending);
         bundle.put("contract",contractMap);
         bundle.put("unifiedTask",pending.isEmpty()?Map.of("idlType","urban::RuntimeIntentContract","idlMessage",RuntimeContractIdl.encode(contract,new ArrayList<>(actors))):null);
         bundle.put("devices",List.of());
+        if(simulated && pending.isEmpty()) {
+            bundle.putAll(SimulatedTaskEvidence.build(contract));
+            output.println("[PASS] 完整任务与模拟设备状态的IDL编码、四类适配样例往返校验通过。");
+            output.println("字段映射（完整表保存在JSON的fieldMapping中）：");
+            output.println("IDL field | DJI-style | ROS 2 | Private JSON | AEP84 subset");
+            for(var row:SimulatedTaskEvidence.mapping())output.println(row.get("idlField")+" | "+row.get("DJI-STYLE")+" | "+row.get("ROS2-DDS")+" | "+row.get("GENERIC-PRIVATE-JSON")+" | "+row.get("AEP84-STANAG4586"));
+            if(policyTime)output.println("时限来源：模拟场景默认策略10分钟；原始输入未指定时限。");
+        }
         Path absolute = file.toAbsolutePath();
         Files.createDirectories(absolute.getParent());
         Files.writeString(absolute,new GsonBuilder().serializeNulls().setPrettyPrinting().create().toJson(bundle),StandardCharsets.UTF_8,StandardOpenOption.CREATE_NEW);

@@ -94,8 +94,7 @@ public class GoldenInstanceRoundTripTest {
                 : java.util.Objects.equals(String.valueOf(expected), String.valueOf(actual));
             require(equal, protocol + " round-trips unified field " + key);
         }
-        // DJI maps the unified mission status onto its flight mode, so the round-trip is MISSION.
-        String expectedMissionStatus = "DJI-STYLE".equals(protocol) ? "MISSION" : string(before.get("missionStatus"));
+        String expectedMissionStatus = string(before.get("missionStatus"));
         require(expectedMissionStatus.equals(string(after.get("missionStatus"))),
             protocol + " round-trips mission status");
     }

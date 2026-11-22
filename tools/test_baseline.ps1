@@ -160,7 +160,7 @@ Write-Host "[BASELINE] Run heterogeneous protocol adapter test"
 & $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" "-Dfile.encoding=UTF-8" -cp $classpath integration.HeterogeneousProtocolAdapterTest
 if ($LASTEXITCODE -ne 0) { throw "Heterogeneous protocol adapter test failed." }
 
-foreach ($testName in @('StructuredMissionContractTest','GoldenIdlEvidenceTest','CommunicationCausalityTest','CampusKnowledgeTest','CampusCausalityTest','TaskMessageValidationTest','TaskContractConsistencyTest','InteractiveTaskContractTest')) {
+foreach ($testName in @('StructuredMissionContractTest','GoldenIdlEvidenceTest','CommunicationCausalityTest','CampusKnowledgeTest','CampusCausalityTest','TaskMessageValidationTest','TaskContractConsistencyTest','InteractiveTaskContractTest','InteractiveSimulationEvidenceTest')) {
   & $javacExe "-J-Dfile.encoding=UTF-8" "-J-Dstdout.encoding=UTF-8" "-J-Dstderr.encoding=UTF-8" -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\integration\$testName.java")
   if ($LASTEXITCODE -ne 0) { throw "$testName compile failed" }
   & $javaExe "-Dstdout.encoding=UTF-8" "-Dstderr.encoding=UTF-8" -cp $classpath "integration.$testName"

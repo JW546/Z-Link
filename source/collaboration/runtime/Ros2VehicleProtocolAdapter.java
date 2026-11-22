@@ -14,6 +14,8 @@ public class Ros2VehicleProtocolAdapter implements DeviceProtocolAdapter {
         frame.put("topic", "/urban/vehicle/telemetry");
         frame.put("idlType", "urban::VehicleTelemetry");
         frame.put("node", unifiedStatus.get("agentId"));
+        frame.put("role", value(unifiedStatus, "role", "EGO_CAR"));
+        frame.put("mission_status", value(unifiedStatus, "missionStatus", "EXECUTING"));
         frame.put("stamp", unifiedStatus.get("timestamp"));
         frame.put("pose", pose(unifiedStatus));
         frame.put("speed_mps", unifiedStatus.get("speed"));

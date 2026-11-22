@@ -10,7 +10,7 @@ final class StructuredDeviceActions {
         VERBS.put("侦察|巡检|巡查", "RECONNOITER");
         VERBS.put("转运|送到|送往|送达|将患者|把患者", "TRANSPORT");
         VERBS.put("避让|让行", "YIELD");
-        VERBS.put("前往|行驶|到达", "NAVIGATE");
+        VERBS.put("前往|行驶|到达|去", "NAVIGATE");
         VERBS.put("广播|发布|共享", "SHARE_OBSERVATION");
     }
     static List<Map<String,Object>> parse(String text, List<String> roles, String destination, String deadline) {
