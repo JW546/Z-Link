@@ -108,7 +108,7 @@ public class MissionDslModel {
         model.routeRequirement.put("riskFactors", model.riskFactors);
         model.routeRequirement.put("timeLimitMinutes", model.timeLimitMinutes);
         model.collaborationRequirement.put("devices", model.devices);
-        model.collaborationRequirement.put("scheduler", "基于动态权重评分的贪心任务调度算法");
+        model.collaborationRequirement.put("scheduler", "设备证据融合与风险感知路线评估");
         model.collaborationRequirement.put("backupRequired", true);
         if (model.source == null || model.source.isBlank()) model.missingInfoHints.add("未给出明确起点，默认使用观音桥。");
         if (model.target == null || model.target.isBlank()) model.missingInfoHints.add("未给出明确终点，默认使用西南大学附属医院。");

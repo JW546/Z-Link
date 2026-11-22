@@ -24,6 +24,11 @@ public class GoldenInstanceDemoMain {
             Map<String,Object> nativeFrame = (Map<String,Object>)device.get("native");
             Map<String,Object> normalized = registry.normalizeStatus(protocol, nativeFrame);
             Map<String,Object> record = new LinkedHashMap<>();
+            String agent=(String)device.get("agentId");
+            Map<String,Object> action=contract.deviceActions.stream().filter(entry->agent.equals(entry.get("actor"))).findFirst().orElseThrow(()->new IllegalStateException("Device status has no matching contract action: "+agent));
+            record.put("missionId",contract.missionId);record.put("taskAction",action);
+            record.put("units",Map.of("position","metres in ENU:29.56,106.55,0","speed","m/s","battery","percent","publishRate","Hz","timestamp","ISO8601 UTC"));
+            record.put("defaultedProtocolFields",List.of("link_id","message_type","message_instance_id","stream_id","ack_required","valid_time_ms","latency_ms","checksum").stream().filter(key->!normalized.containsKey(Map.of("link_id","linkId","message_type","messageType","message_instance_id","messageInstanceId","stream_id","streamId","ack_required","ackRequired","valid_time_ms","validTimeMs","latency_ms","latencyMs","checksum","checksum").get(key))).toList());
             record.put("protocol", protocol); record.put("native", nativeFrame);
             record.put("unified", normalized);
             record.put("idlType", "urban::RuntimeAgentStatus");

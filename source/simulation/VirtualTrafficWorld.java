@@ -117,10 +117,13 @@ public class VirtualTrafficWorld {
     }
 
     private String lastVehicleEdge="";
+    public int holdVehicleUntilTick;
+    public String incomingVehicleEdge(){return vehicle.roadEdgeId.isEmpty()?lastVehicleEdge:vehicle.roadEdgeId;}
     public void applySceneDecision(String route){
         if(roadNetwork.geographicSource.isEmpty())return;
         String previousEdge=vehicle.roadEdgeId;
-        moveAlongRoad(vehicle,route,8);
+        if(tick>holdVehicleUntilTick)moveAlongRoad(vehicle,route,8);
+        else {vehicle.speedMps=0;vehicle.status="WAITING_AT_EXPERIMENT_JUNCTION";}
         if(!previousEdge.isEmpty())lastVehicleEdge=previousEdge;
         else if(!vehicle.roadEdgeId.isEmpty())lastVehicleEdge=vehicle.roadEdgeId;
         moveAlongRoad(drone,route,12);moveAlongRoad(neighborVehicle,"route_A_main_road",6);

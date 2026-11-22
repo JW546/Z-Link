@@ -4,6 +4,7 @@ import java.util.*;
 
 /** Immutable-by-value evidence from the road state that produced a simulation message. */
 public final class SceneTopicEvidence {
+ private static boolean VirtualSensorStatus(Map<String,Object> payload){return payload.containsKey("positionNode")&&"BEFORE_DECISION".equals(payload.get("phase"));}
  public static Map<String,Object> attach(VirtualTrafficWorld world,String source,Map<String,Object> payload){
   Map<String,Object> result=new LinkedHashMap<>(payload);
   if(world==null||world.roadNetwork.geographicSource.isEmpty())return result;
@@ -21,7 +22,7 @@ public final class SceneTopicEvidence {
    VirtualRoadNetwork.VirtualRoute recommended=network.route(String.valueOf(payload.get("route")));
    if(recommended!=null){Set<String> names=new LinkedHashSet<>();for(String id:recommended.edgeIds)names.add(network.roadEdge(id).label);result.put("recommendedRoadNames",new ArrayList<>(names));}
   }
-  if(payload.containsKey("route")){
+  if(source.equals(world.drone.deviceId)&&payload.containsKey("route")){
    VirtualRoadNetwork.VirtualRoute selected=network.routes.stream().filter(r->r.routeId.equals(payload.get("route"))).findFirst().orElse(null);
    if(selected!=null)result.put("estimatedMinutes",selected.estimatedMinutes);
   }
@@ -32,10 +33,14 @@ public final class SceneTopicEvidence {
    VirtualDeviceState device=world.devices().stream().filter(d->d.deviceId.equals(source)).findFirst().orElse(null);
    if(device!=null&&!device.roadEdgeId.isEmpty())ids.add(device.roadEdgeId);
    Object explicitRoad=payload.get("roadEdgeId");if(explicitRoad!=null&&!String.valueOf(explicitRoad).isBlank())ids.add(String.valueOf(explicitRoad));
-   if(!source.equals(world.neighborVehicle.deviceId))for(String key:List.of("observedRoute","affectedRoute","route")){
+   if(source.equals(world.drone.deviceId))for(String key:List.of("observedRoute","affectedRoute","route")){
     Object id=payload.get(key);VirtualRoadNetwork.VirtualRoute route=id==null?null:network.route(String.valueOf(id));
     if(route!=null)ids.addAll(route.edgeIds);
    }
+  }
+  if(source.equals(world.vehicle.deviceId)&&VirtualSensorStatus(payload)){
+   if(!world.vehicle.roadEdgeId.isEmpty())ids.add(world.vehicle.roadEdgeId);
+   else for(var edge:network.edges)if(edge.fromNodeId.equals(world.vehicle.roadNodeId)||edge.toNodeId.equals(world.vehicle.roadNodeId))ids.add(edge.edgeId);
   }
   List<Map<String,Object>> roads=new ArrayList<>();
   for(String id:ids){VirtualRoadNetwork.RoadEdge edge=network.roadEdge(id);if(edge==null)continue;

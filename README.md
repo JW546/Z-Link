@@ -104,3 +104,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\test_baseline.ps1
 ## 通信因果对照实验
 
 参见 [消息如何改变自车决策](docs/communication-causality-experiment.md)。支持正常、阻断和延迟投递的同条件对照，追溯实际消息、设备局部认知、候选评分与执行回执。
+
+## 校园局部认知与通信因果验证
+
+校园场景现已使用实际接收观测和本地感知规划路线。参见 [校园道路消息因果验证](docs/campus-local-causality.md)：同一张校园地图比较正常、阻断和延迟投递，核查认知、候选路线和执行回执。

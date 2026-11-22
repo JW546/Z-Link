@@ -20,6 +20,7 @@ public class VirtualRoadNetwork {
     public String originNodeId="origin", planningNodeId="origin";
     private String incomingSceneEdge="", committedSceneRoute="";
     public String geographicSource="", sceneBoundary="", destinationBinding="", incidentEdgeId="";
+    public boolean controlledTraffic;
     public Map<String,Object> geographicMetadata=new LinkedHashMap<String,Object>();
     public static VirtualRoadNetwork swuNeighborhood(double congestion,double risk) {
         VirtualRoadNetwork network=new VirtualRoadNetwork();
@@ -130,6 +131,21 @@ public class VirtualRoadNetwork {
     }
     public RoadEdge roadEdge(String id){return edge(id);}
 
+    /** Executor installs an explicit path; it must not silently choose a different global route. */
+    public void installExecutionRoute(VirtualRoute approved) {
+        if (approved == null || approved.nodeIds.size() != approved.edgeIds.size()+1 || !approved.nodeIds.get(approved.nodeIds.size()-1).equals(destinationNodeId))
+            throw new IllegalArgumentException("Invalid approved execution path");
+        for(int i=0;i<approved.edgeIds.size();i++) {
+            RoadEdge road=roadEdge(approved.edgeIds.get(i));
+            String from=approved.nodeIds.get(i),to=approved.nodeIds.get(i+1);
+            if(road==null||!(road.fromNodeId.equals(from)&&road.toNodeId.equals(to)||road.toNodeId.equals(from)&&road.fromNodeId.equals(to)))
+                throw new IllegalArgumentException("Execution path contains disconnected road");
+        }
+        routes.removeIf(route->route.routeId.equals(approved.routeId));
+        routes.add(new VirtualRoute(approved.routeId,approved.label,approved.nodeIds,approved.edgeIds));
+        refreshRoutes();
+    }
+
     public static VirtualRoadNetwork urbanEmergencyNetwork(double initialCongestion, double initialRisk) {
         VirtualRoadNetwork network = new VirtualRoadNetwork();
         // Scene nodes are snapped to named OSM road vertices in Beibei; x/y remain fallback layout coordinates.
@@ -200,6 +216,7 @@ public class VirtualRoadNetwork {
     public void advance(int tick) {
         simulatedSeconds = tick * 5;
         for (TrafficSignal signal : trafficSignals) signal.advance(simulatedSeconds);
+        if(controlledTraffic){TrafficSignal primary=trafficSignals.get(0);signalPhase=primary.phase;signalSecondsRemaining=primary.secondsRemaining;refreshRoutes();return;}
         if(!geographicSource.isEmpty() && tick>=3 && tick<=6){RoadEdge incident=edge(incidentEdgeId);if(incident!=null){incident.riskScore=.95;incident.congestionLevel=.96;incident.event="模拟事故：路段占用（tick 3–6）";}}
         else if(!geographicSource.isEmpty()){RoadEdge incident=edge(incidentEdgeId);if(incident!=null&&incident.event.startsWith("模拟事故")){incident.riskScore=.25;incident.congestionLevel=.35;incident.event="模拟事故已清除";}}
         TrafficSignal primarySignal = trafficSignals.get(0);

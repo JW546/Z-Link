@@ -19,7 +19,7 @@ public final class CommunicationCausalityExperiment {
   String hash=hash(new com.google.gson.Gson().toJson(conditions));
   List<Object> runs=new ArrayList<>();
   for(String mode:List.of("NORMAL","BLOCKED","DELAYED"))runs.add(run(mode,conditions,hash,prior,closedRoute,confidence,releaseTick,ttlTicks,seed));
-  return map("ok",true,"schemaVersion","communication-causality/v1","conditions",conditions,"conditionsHash",hash,"contract",contract(),"scope","独立路口实验，复用虚拟 DDS 和风险感知规划器；不代表校园地图已完成局部认知隔离，也不代表实体 DDS 或设备验证。","runs",runs);
+  return map("ok",true,"schemaVersion","communication-causality/v1","conditions",conditions,"conditionsHash",hash,"contract",contract(),"scope","保留的简化路口单元实验。校园道路验证请使用上方校园对照；本实验不代表实体 DDS 或设备验证。","runs",runs);
  }
  private static Map<String,Object> contract(){return MissionDslModel.fromText("无人机侦察前方，无人车在5分钟内安全到达目标", "CAUSAL-TASK",null,null,Instant.parse("2026-01-01T00:00:00Z")).toMap();}
  private static RouteCandidate candidate(String id,double time,double risk){return new RouteCandidate(id,time,risk,.1,0,.95,.9,1,0,0,0);}

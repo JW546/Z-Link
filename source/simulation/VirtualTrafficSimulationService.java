@@ -30,6 +30,14 @@ public class VirtualTrafficSimulationService {
     private Map<String, Object> activeStructuredContract = new LinkedHashMap<String, Object>();
     private final List<String> subscribedTopics = new ArrayList<String>();
     private final Map<String,List<DDSMessage>> receivedByAgent = new LinkedHashMap<>();
+    private CampusKnowledge campusKnowledge;
+    private String communicationMode="NORMAL", experimentClosureEdge="";
+    private int communicationDelayTicks=3, experimentEventTick=1;
+    private final Map<String,Integer> releaseTicks=new LinkedHashMap<>();
+    private final Map<String,DDSMessage> delayedSamples=new LinkedHashMap<>();
+    private Map<String,Object> executionReceipt=new LinkedHashMap<>();
+    private VirtualRoadNetwork decisionNetwork(){return campusKnowledge==null?world.roadNetwork:campusKnowledge.network();}
+    private boolean remoteObservation(String topic){return List.of(VirtualDDSMessageBus.TOPIC_DRONE_OBSERVATION,VirtualDDSMessageBus.TOPIC_ROADSIDE_RISK_EVENT,VirtualDDSMessageBus.TOPIC_NEIGHBOR_STATUS).contains(topic);}
     private boolean pendingReplan;
     private int lastProcessedReplanningTick;
     private int lastRouteSwitchTick;
@@ -155,6 +163,9 @@ public class VirtualTrafficSimulationService {
             Map<String,Object> point=new LinkedHashMap<>();point.put("lat",roadNetwork.node(roadNetwork.originNodeId).latitude);point.put("lng",roadNetwork.node(roadNetwork.originNodeId).longitude);point.put("source","scene_task_anchor");this.world.originCoordinates=point;
             this.world.alignToScene();
         }
+        this.campusKnowledge=beibeiScenario?new CampusKnowledge(roadNetwork,8):null;
+        communicationMode="NORMAL";communicationDelayTicks=3;experimentClosureEdge="";
+        delayedSamples.clear();releaseTicks.clear();executionReceipt=new LinkedHashMap<>();
         this.bus = new VirtualDDSMessageBus(20260703L);
         this.subscribedTopics.clear();
         this.subscribersByTopic.clear();
@@ -168,9 +179,13 @@ public class VirtualTrafficSimulationService {
         subscribeAgent("ROUTE-EXECUTOR", VirtualDDSMessageBus.TOPIC_FINAL_DECISION, message->{
             String route=String.valueOf(message.payload.get("route"));
             world.finalRouteId=route;world.finalExplanation=String.valueOf(message.payload.get("explanation"));
+            if(campusKnowledge!=null)world.roadNetwork.installExecutionRoute(campusKnowledge.network().route(route));
             world.vehicle.currentRouteId=route;world.applySceneDecision(route);
+            executionReceipt=payload("decisionId",message.payload.get("decisionId"),"messageId",message.messageId,"route",route,"tick",world.tick,"roadEdgeId",world.vehicle.roadEdgeId,"roadNodeId",world.vehicle.roadNodeId,"lat",world.vehicle.latitude,"lng",world.vehicle.longitude,"missionStatus",world.vehicle.missionStatus);
         });
         subscribeAgent("COORDINATOR-CQ-001", VirtualDDSMessageBus.TOPIC_REPLANNING_REQUEST, message->pendingReplan=true);
+        subscribeAgent("CAR-CQ-001", VirtualDDSMessageBus.TOPIC_VEHICLE_STATUS);
+        subscribeAgent("CAR-CQ-001", VirtualDDSMessageBus.TOPIC_ROUTE_SUGGESTION);
         subscribeAgent("CAR-CQ-001", VirtualDDSMessageBus.TOPIC_RUNTIME_INTENT_CONTRACT);
         subscribeAgent("CAR-CQ-001", VirtualDDSMessageBus.TOPIC_DRONE_OBSERVATION);
         subscribeAgent("CAR-CQ-001", VirtualDDSMessageBus.TOPIC_ROADSIDE_RISK_EVENT);
@@ -201,13 +216,23 @@ public class VirtualTrafficSimulationService {
     public synchronized SimulationTickResult tick() {
         ensureRunning();
         server.RemoteModules.requireAvailable("evaluation","planning","device-state","explanation");
+        Map<String,Object> knowledgeBefore=campusKnowledge==null?Map.of():campusKnowledge.snapshot();
+        String previousRoute=world.vehicle.currentRouteId;
         boolean requested=pendingReplan;
         world.advanceKinematics();
+        if(campusKnowledge!=null){
+            if(!experimentClosureEdge.isEmpty()&&world.tick>=experimentEventTick){var edge=world.roadNetwork.roadEdge(experimentClosureEdge);edge.riskScore=1;edge.congestionLevel=.99;edge.event="受控封路：消息因果对照";}
+            campusKnowledge.planFrom(world.vehicle.roadEdgeId.isEmpty()?world.vehicle.roadNodeId:world.vehicle.edgeToNodeId,world.vehicle.currentRouteId,world.incomingVehicleEdge());
+        }
+        List<DDSMessage> released=new ArrayList<>();
+        for(String id:new ArrayList<>(releaseTicks.keySet()))if(world.tick>=releaseTicks.get(id)){DDSMessage message=delayedSamples.remove(id);releaseTicks.remove(id);bus.releasePublication(message);released.add(message);}
+
         if(requested){lastProcessedReplanningTick=world.tick;pendingReplan=false;}
         List<DDSMessage> messages = publishDeviceMessages();
+        if(campusKnowledge!=null)campusKnowledge.refresh(world.tick);
         List<DDSMessage> consumedEvidence=receivedEvidence();
         List<AgentAdvice> advice = adviceFromMessages(consumedEvidence);
-        if (advice.isEmpty()) {
+        if (advice.isEmpty() && campusKnowledge==null) {
             advice.addAll(agentRuntime.collectAdvice(world.naturalLanguageTask));
         }
         Map<String, Object> plannerResult = plannerComparison();
@@ -220,16 +245,21 @@ public class VirtualTrafficSimulationService {
         }
         String explanation = String.valueOf(conflict.getOrDefault("decisionReason",
             "Planner selected the route with the best risk-aware score."));
+        if(campusKnowledge!=null){
+            finalRoute=plannerRoute;
+            if(finalRoute.isBlank()||finalRoute.equals("null"))throw new IllegalStateException("局部认知中无安全可用路线，等待新观测");
+            explanation="自车仅依据实际接收的道路证据和本地观测，通过风险感知规划器比较候选路线；冲突类型："+conflict.get("conflictType");
+        }
         if(!world.roadNetwork.geographicSource.isEmpty()){
-            boolean present=false;for(VirtualRoadNetwork.VirtualRoute candidate:world.roadNetwork.routes)if(candidate.routeId.equals(finalRoute))present=true;
-            if(!present){finalRoute=plannerRoute;boolean valid=false;for(VirtualRoadNetwork.VirtualRoute candidate:world.roadNetwork.routes)if(candidate.routeId.equals(finalRoute))valid=true;if(!valid)finalRoute=world.roadNetwork.routes.get(0).routeId;explanation+=" 建议路线不在当前可达候选中，执行当前规划器的有效路线。";}
+            boolean present=false;for(VirtualRoadNetwork.VirtualRoute candidate:decisionNetwork().routes)if(candidate.routeId.equals(finalRoute))present=true;
+            if(!present){finalRoute=plannerRoute;boolean valid=false;for(VirtualRoadNetwork.VirtualRoute candidate:decisionNetwork().routes)if(candidate.routeId.equals(finalRoute))valid=true;if(!valid)finalRoute=decisionNetwork().routes.get(0).routeId;explanation+=" 建议路线不在当前可达候选中，执行当前规划器的有效路线。";}
             Map<String,Object> stability=stabilizeSceneRoute(finalRoute,plannerResult);
             finalRoute=String.valueOf(stability.get("executedRoute"));
             explanation+=" "+stability.get("reason");
             conflict.put("executionStability",stability);
             conflict.put("finalRoute",finalRoute);
             conflict.put("decisionReason",explanation);
-            conflict.put("riskScore",world.roadNetwork.route(finalRoute).riskScore);
+            conflict.put("riskScore",decisionNetwork().route(finalRoute).riskScore);
         }
         List<Map<String, Object>> coordinationAdvice = buildDeviceCoordinationAdvice(consumedEvidence, plannerResult, conflict, finalRoute);
         messages.addAll(publishDeviceCoordinationAdvice(coordinationAdvice));
@@ -243,7 +273,9 @@ public class VirtualTrafficSimulationService {
         }
 
         List<Map<String, Object>> ddsMaps = messagesToMaps(messages);
-        ddsMaps.addAll(subscriptionReceipts(messages));
+        List<DDSMessage> receiptSources=new ArrayList<>(messages);receiptSources.addAll(released);
+        ddsMaps.addAll(subscriptionReceipts(receiptSources));
+        if(campusKnowledge!=null)ddsMaps.add(payload("operation","EXECUTE","tick",world.tick,"sourceId","ROUTE-EXECUTOR","topic",VirtualDDSMessageBus.TOPIC_FINAL_DECISION,"messageId",finalDecisionMessage.messageId,"payload",executionReceipt));
         sceneDdsEvents.addAll(ddsMaps);
         while (sceneDdsEvents.size() > 240) sceneDdsEvents.remove(0);
         List<Map<String, Object>> adviceMaps = adviceToMaps(advice);
@@ -251,8 +283,9 @@ public class VirtualTrafficSimulationService {
         finalDecision.put("route", finalRoute);
         finalDecision.put("explanation", explanation);
         finalDecision.put("owner", "CAR-CQ-001");
-        finalDecision.put("knowledgeScope", "global_world_model_with_received_messages");
-        finalDecision.put("causalityVerified", false);
+        finalDecision.put("knowledgeScope", campusKnowledge==null?"legacy_non_geographic":"vehicle_local_observations_and_received_messages");
+        finalDecision.put("decisionId", finalDecisionMessage.payload.get("decisionId"));
+        if(campusKnowledge!=null)finalDecision.put("decisionTrace",payload("knowledgeBefore",knowledgeBefore,"knowledgeAfter",campusKnowledge.snapshot(),"evidenceIds",campusKnowledge.evidenceIds(),"previousRoute",previousRoute,"route",finalRoute,"candidateScores",castMap(plannerResult.get("riskAware")).get("candidateScores"),"decisionId",finalDecisionMessage.payload.get("decisionId"),"messageId",finalDecisionMessage.messageId,"execution",executionReceipt,"communicationMode",communicationMode));
         finalDecision.put("tick", world.tick);
         finalDecision.put("ddsTopic", VirtualDDSMessageBus.TOPIC_FINAL_DECISION);
         finalDecision.put("replanningTriggered", conflict.get("whetherReplanningTriggered"));
@@ -270,7 +303,7 @@ public class VirtualTrafficSimulationService {
     @SuppressWarnings("unchecked")
     private Map<String,Object> stabilizeSceneRoute(String proposed,Map<String,Object> comparison){
         String current=world.finalRouteId;
-        VirtualRoadNetwork.VirtualRoute active=world.roadNetwork.routes.stream().filter(r->r.routeId.equals(current)).findFirst().orElse(null);
+        VirtualRoadNetwork.VirtualRoute active=decisionNetwork().routes.stream().filter(r->r.routeId.equals(current)).findFirst().orElse(null);
         Map<String,Double> scores=new LinkedHashMap<>();
         for(Map<String,Object> candidate:(List<Map<String,Object>>)castMap(comparison.get("riskAware")).get("candidateScores"))
             scores.put(String.valueOf(candidate.get("routeId")),((Number)candidate.get("score")).doubleValue());
@@ -318,6 +351,7 @@ public class VirtualTrafficSimulationService {
         state.put("lastProcessedReplanningTick",lastProcessedReplanningTick);
         state.put("subscribedTopics", new ArrayList<String>(subscribedTopics));
         state.put("receivedDdsSamples", receivedDdsSamples);
+        state.put("communicationMode",communicationMode);state.put("delayTicks",communicationDelayTicks);state.put("closureEdgeId",experimentClosureEdge);
         state.put("topicDefinitions", bus == null ? new ArrayList<Map<String, Object>>() : bus.registeredTopics());
         state.put("lastTickResult", lastTickResult == null ? new LinkedHashMap<String, Object>() : lastTickResult.toMap());
         state.put("agentAdvice", new ArrayList<Map<String, Object>>());
@@ -335,6 +369,21 @@ public class VirtualTrafficSimulationService {
             state.put("finalDecision", lastTickResult.finalDecision);
         }
         return state;
+    }
+
+    /** Applies communication intervention only to external observations, never to own sensors. */
+    public synchronized Map<String,Object> configureCommunication(String mode,int delayTicks,String closureEdge,int eventTick,int holdUntilTick) {
+        if(campusKnowledge==null||world==null||!world.running)throw new IllegalStateException("请先启动校园场景");
+        if(!List.of("NORMAL","BLOCKED","DELAYED").contains(mode)||delayTicks<1||delayTicks>8||eventTick<1||holdUntilTick<0||holdUntilTick>10)
+            throw new IllegalArgumentException("Invalid campus communication experiment configuration");
+        if(!closureEdge.isEmpty()&&world.roadNetwork.roadEdge(closureEdge)==null)throw new IllegalArgumentException("Unknown closure road");
+        communicationMode=mode;communicationDelayTicks=delayTicks;experimentClosureEdge=closureEdge;experimentEventTick=eventTick;world.holdVehicleUntilTick=holdUntilTick;
+        world.roadNetwork.controlledTraffic=!closureEdge.isEmpty();
+        if(world.roadNetwork.controlledTraffic&&world.tick==0){
+            for(var road:world.roadNetwork.edges){road.riskScore=.15;road.congestionLevel=.20;road.event="受控实验背景先验";}
+            world.roadNetwork.routeCandidates();
+        }
+        return state();
     }
 
     public List<Map<String, Object>> ddsEvents() {
@@ -379,6 +428,7 @@ public class VirtualTrafficSimulationService {
     private void subscribeAgent(String agentId,String topic,java.util.function.Consumer<DDSMessage> handler){
         bus.subscribe(topic,agentId,message->{
             handler.accept(message);
+            if(campusKnowledge!=null&&agentId.equals("CAR-CQ-001")&&(remoteObservation(topic)||(topic.equals(VirtualDDSMessageBus.TOPIC_VEHICLE_STATUS)&&message.sourceId.equals("CAR-CQ-001"))))campusKnowledge.receive(message,world.tick);
             receivedDdsSamples++;
             List<DDSMessage> inbox=receivedByAgent.computeIfAbsent(agentId,ignored->new ArrayList<>());
             inbox.add(message);while(inbox.size()>512)inbox.remove(0);
@@ -387,6 +437,11 @@ public class VirtualTrafficSimulationService {
         subscribersByTopic.computeIfAbsent(topic,ignored->new ArrayList<>()).add(agentId);
     }
     private List<DDSMessage> receivedEvidence(){
+        if(campusKnowledge!=null){
+            List<DDSMessage> received=new ArrayList<>(campusKnowledge.evidence());
+            for(DDSMessage sample:receivedByAgent.getOrDefault("CAR-CQ-001",List.of()))if(sample.topic.equals(VirtualDDSMessageBus.TOPIC_ROUTE_SUGGESTION)&&number(sample.payload,"tick",-1)==world.tick)received.add(sample);
+            return received;
+        }
         Map<String,DDSMessage> evidence=new LinkedHashMap<>();
         for(String id:List.of("CAR-CQ-001","COORDINATOR-CQ-001"))for(DDSMessage message:receivedByAgent.getOrDefault(id,List.of())){
             if(message.payload.get("tick") instanceof Number&&((Number)message.payload.get("tick")).intValue()==world.tick)evidence.put(message.messageId,message);
@@ -449,7 +504,14 @@ public class VirtualTrafficSimulationService {
     }
 
     private DDSMessage publishSceneMessage(String topic,String source,Map<String,Object> values,DDSQoS qos){
-        return bus.publish(topic,source,SceneTopicEvidence.attach(world,source,values),qos);
+        Map<String,Object> enriched=SceneTopicEvidence.attach(world,source,values);
+        // Campus observation validity is measured by virtual ticks in CampusKnowledge.
+        if(campusKnowledge!=null&&(remoteObservation(topic)||topic.equals(VirtualDDSMessageBus.TOPIC_VEHICLE_STATUS)))qos=qos.withTimeToLiveMs(Long.MAX_VALUE);
+        if(campusKnowledge!=null&&remoteObservation(topic)){
+            if(communicationMode.equals("BLOCKED"))return bus.publish(topic,source,enriched,qos.withDropProbability(1));
+            if(communicationMode.equals("DELAYED")){DDSMessage message=bus.holdPublication(topic,source,"ALL",enriched,qos);delayedSamples.put(message.messageId,message);releaseTicks.put(message.messageId,world.tick+communicationDelayTicks);return message;}
+        }
+        return bus.publish(topic,source,enriched,qos);
     }
     private DDSMessage publishSceneTo(String topic,String source,String target,Map<String,Object> values,DDSQoS qos){
         return bus.publishTo(topic,source,target,SceneTopicEvidence.attach(world,source,values),qos);
@@ -482,6 +544,7 @@ public class VirtualTrafficSimulationService {
             messages.add(publishSceneMessage(VirtualDDSMessageBus.TOPIC_NEIGHBOR_STATUS,world.neighborVehicle.deviceId,
                 payload("tick",world.tick,"role","PEER_VEHICLE","route",peerRoute,"roadEdgeId",peerRoad.edgeId,"queueLengthM",world.neighborVehicle.queueLengthM,"followingRisk",world.neighborVehicle.followingRisk,"riskScore",peerRoad.riskScore,"congestionLevel",peerRoad.congestionLevel,"affectedRoute",peerRoute,"affectedRiskScore",peerRoad.riskScore,"timeAdvantage",1/(1+best.estimatedMinutes/10),"intentAlignment",.74,"confidence",.78,"queueEstimationModel","道路长度 × 本 tick 拥堵系数 × 0.2（模拟估算，非实测队列）","explanation","邻车依据所在道路的本 tick 拥堵和风险生成队列估算"),DDSQoS.bestEffort()));
         }
+        if(campusKnowledge!=null){campusKnowledge.refresh(world.tick);var localPlan=new planner.RiskAwareRoutePlanner().plan(campusKnowledge.network().routeCandidates(),planner.PlanningContext.safetyFirst());best=campusKnowledge.network().route(localPlan.routeId);}
         messages.add(publishSceneMessage(VirtualDDSMessageBus.TOPIC_ROUTE_SUGGESTION,world.vehicle.deviceId,
             payload("tick",world.tick,"role","EGO_VEHICLE","route",best.routeId,"riskScore",best.riskScore,"congestionLevel",best.congestionLevel,"estimatedMinutes",best.estimatedMinutes,"timeAdvantage",1/(1+best.estimatedMinutes/10),"intentAlignment",.86,"confidence",.87,"explanation","基于本次场景候选路线的距离、拥堵和风险提出建议"),DDSQoS.reliable()));
         return messages;
@@ -500,7 +563,7 @@ public class VirtualTrafficSimulationService {
     }
 
     private Map<String, Object> plannerComparison() {
-        List<RouteCandidate> candidates = world.roadNetwork.routeCandidates();
+        List<RouteCandidate> candidates = decisionNetwork().routeCandidates();
         return moduleCall("evaluation","compare",Map.of("candidates",candidates,"missionId",moduleMissionId,"tick",world.tick));
     }
 
@@ -516,7 +579,7 @@ public class VirtualTrafficSimulationService {
                                                                     Map<String, Object> conflict,
                                                                     String finalRoute) {
         Evidence evidence = extractEvidence(messages, finalRoute);
-        VirtualRoadNetwork.VirtualRoute selected = world.roadNetwork.route(finalRoute);
+        VirtualRoadNetwork.VirtualRoute selected = decisionNetwork().route(finalRoute);
         if (selected != null) {
             evidence.selectedRouteRisk = selected.riskScore;
             evidence.selectedRouteCongestion = selected.congestionLevel;
@@ -635,7 +698,7 @@ public class VirtualTrafficSimulationService {
             evidence.followingRisk = Math.max(evidence.followingRisk, number(payload, "followingRisk", 0.0));
         }
         evidence.averageConfidence = confidenceCount == 0 ? 0.0 : confidenceSum / confidenceCount;
-        VirtualRoadNetwork.VirtualRoute selected = world.roadNetwork.route(finalRoute);
+        VirtualRoadNetwork.VirtualRoute selected = decisionNetwork().route(finalRoute);
         if (selected != null) {
             evidence.selectedRouteRisk = selected.riskScore;
             evidence.selectedRouteCongestion = selected.congestionLevel;
@@ -676,7 +739,7 @@ public class VirtualTrafficSimulationService {
 
     private DDSMessage publishFinalDecision(String route, String explanation, Map<String, Object> conflict) {
         return publishSceneMessage(VirtualDDSMessageBus.TOPIC_FINAL_DECISION, "CAR-CQ-001",
-            payload("tick", world.tick, "route", route, "riskScore", conflict.get("riskScore"),
+            payload("decisionId",moduleMissionId+"-D-"+world.tick,"tick", world.tick, "route", route, "riskScore", conflict.get("riskScore"),
                 "confidence", conflict.get("confidence"), "explanation", explanation,
                 "decisionOwner", "CAR-CQ-001"), DDSQoS.reliable());
     }
@@ -700,6 +763,8 @@ public class VirtualTrafficSimulationService {
             Map<String, Object> event = new LinkedHashMap<String, Object>(message.toMap());
             event.put("operation", "PUBLISH");
             event.put("tick", world.tick);
+            if(delayedSamples.containsKey(message.messageId)){event.put("status","QUEUED");event.put("releaseTick",releaseTicks.get(message.messageId));}
+            else if(bus.droppedMessages().stream().anyMatch(dropped->message.messageId.equals(dropped.get("messageId"))))event.put("status","DROPPED");
             result.add(event);
         }
         return result;
@@ -719,6 +784,8 @@ public class VirtualTrafficSimulationService {
                 receipt.put("tick", world.tick);
                 receipt.put("publisherId", message.sourceId);
                 receipt.put("subscriberId", subscriber);
+                receipt.put("publicationTick",message.payload.get("tick"));
+                if(campusKnowledge!=null&&subscriber.equals("CAR-CQ-001"))receipt.put("disposition",campusKnowledge.disposition(message.messageId));
                 receipt.put("sourceId", subscriber);
                 receipts.add(receipt);
             }

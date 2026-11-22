@@ -1,3 +1,5 @@
+import { CampusComparisonPanel } from "../components/CampusComparisonPanel";
+import { CampusDecisionTrace } from "../components/CampusDecisionTrace";
 import { CausalityPanel } from "../components/CausalityPanel";
 import { SimulationEvidence } from "../components/SimulationEvidence";
 import { TickTopicFlow } from "../components/TickTopicFlow";
@@ -131,6 +133,10 @@ export function VirtualTrafficSimulationPanel({
   stages?: SimulationStage[];
   onStop: () => void;
 }) {
+  const [communicationMode,setCommunicationMode]=useState("NORMAL");
+  const [communicationError,setCommunicationError]=useState("");
+  useEffect(()=>{setCommunicationMode(asText(state.communicationMode,"NORMAL"));},[state.communicationMode]);
+  const changeCommunication=async(mode:string)=>{try{setCommunicationError("");const response=await backend.configureCampusCommunication({mode,delayTicks:3});if(response.ok===false)throw new Error(asText(response.reason??response.message));setCommunicationMode(asText(response.communicationMode,mode));}catch(error){setCommunicationError(error instanceof Error?error.message:String(error));}};
   const world = asMap(state.world);
   const effectiveTickResult = Object.keys(tickResult).length ? tickResult : asMap(state.lastTickResult);
   const roadNetwork = Object.keys(asMap(world.roadNetwork)).length ? asMap(world.roadNetwork) : mapData;
@@ -185,6 +191,8 @@ export function VirtualTrafficSimulationPanel({
       </div>
 
           <article className="sceneTaskSummary"><h4>本次任务 · Tick {currentTick}</h4><strong>{roadNetwork.geographicSource ? asText(asList(roadNetwork.nodes).find(node=>node.nodeId===roadNetwork.originNodeId)?.label,"场景起点") : hasOrigin ? "浏览器定位起点" : "等待起点"} → {targetName || "等待终点"}</strong><p>{asText(world.naturalLanguageTask,"等待任务输入")}</p><small>{simulatedClock} · 交通状态为仿真实验数据</small></article>
+      <div className="campusCommunicationControls"><span>远端感知投递</span>{[["NORMAL","正常"],["BLOCKED","阻断"],["DELAYED","延迟3步"]].map(([value,label])=><button key={value} className="ghostButton" aria-pressed={communicationMode===value} disabled={!running||tickBusy} onClick={()=>void changeCommunication(value)}>{label}</button>)}<small>本地传感器不受干预。三组同条件比较请使用上方校园对照。</small></div>
+      {communicationError&&<p role="alert">{communicationError}</p>}
       <div className="simulationGrid">
         <div className="topologyCanvas">
           <SimulationTopology nodes={nodes} edges={edges} devices={devices} signals={trafficSignals} routes={routes} routeId={previewRoute || finalRouteId} tick={currentTick} destination={targetName} bounds={roadNetwork.bounds} source={asText(roadNetwork.geographicSource, "")} binding={asText(roadNetwork.destinationBinding, "")} messages={tickEvents} showCommunicationCards={false}/>
@@ -193,7 +201,7 @@ export function VirtualTrafficSimulationPanel({
 
         <div className="simulationSide defenseSide">
 
-          <TickTopicFlow events={ddsEvents} currentTick={Number(currentTick)} stages={stages}/>
+          <div className="campusDecisionStack tickTopicFlow"><CampusDecisionTrace decision={finalDecision} events={ddsEvents}/><details open><summary>按 Topic 核查发布与接收记录</summary><TickTopicFlow events={ddsEvents} currentTick={Number(currentTick)} stages={stages}/></details></div>
         </div>
       </div>
 
@@ -585,8 +593,9 @@ export function WorkbenchPage({ view = "task" }: { view?: "task" | "simulation" 
   </div>;
   if (view === "simulation") return <div className="stackPage sceneWorkbench">
     <header className="engineeringHeading"><span className="eyebrow">Z-LINK / SIMULATION LAB</span><h1>让每一次协同，都有迹可循<span className="labHeadingDot">.</span></h1><p>在虚拟环境中输入任务、运行多设备协同，沿消息证据追溯冲突消解与路线决策。</p></header>
-    <CausalityPanel/>
-    <details className="cardPanel campusExploration" open><summary>校园场景与通信工程记录（全局路况模型，非消息因果对照）</summary>
+    <CampusComparisonPanel/>
+    <details className="cardPanel"><summary>简化路口单元验证（保留实验）</summary><CausalityPanel/></details>
+    <details className="cardPanel campusExploration" open><summary>校园自由运行与通信记录（设备局部认知）</summary>
     {!simulationState.running && <section className="cardPanel sceneIdle"><span className="labStatusDot"/><div><h2>场景尚未运行</h2><p>输入任务后载入场景，再逐步推进或连续运行。所有消息与决策均来自当前仿真服务。</p></div><span className="labEnvironment">校园道路环境 · 虚拟设备</span></section>}
     {experimentError && <p role="alert" className="sourceNote">场景运行失败：{experimentError}</p>}
     <form className="cardPanel sceneMissionInput" onSubmit={event=>{event.preventDefault();runAction(()=>startSimulation(inputText));}}>

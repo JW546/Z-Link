@@ -48,3 +48,5 @@ StructuredMissionContractTest 验证逐设备动作、相对/绝对截止时间�
 测试入口自动统一 UTF-8 控制台解码、Java 标准输出/错误输出和 PowerShell 日志写入编码。中文回归验证运行 `powershell -NoProfile -ExecutionPolicy Bypass -File tools/test_utf8_output.ps1`。
 
 手动查看 UTF-8 文件时使用 `Get-Content -Encoding UTF8 artifacts/completion-baseline.log`。自行重定向到文件时使用 `powershell -NoProfile -ExecutionPolicy Bypass -File tools/test_baseline.ps1 2>&1 | Out-File -Encoding utf8 artifacts/completion-baseline.log`。旧日志若已经含有替换字符，需要重新运行测试生成，切换阅读编码无法恢复丢失字符。
+
+补强说明：完整实例现为每个设备状态关联 missionId 与 taskAction，并标明单位及默认协议字段；IDL 校验增加类型、取值范围和字符串长度检查，缺失核心遥测字段将被拒绝。动作解析增加按设备分段与路侧广播。校园通信闭环见 campus-local-causality.md。

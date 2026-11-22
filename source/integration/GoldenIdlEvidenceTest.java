@@ -21,8 +21,10 @@ public class GoldenIdlEvidenceTest {
         for (Object item : (List<?>)bundle.get("devices")) {
             Map<String,Object> record = (Map<String,Object>)item;
             Map<String,Object> message = (Map<String,Object>)record.get("idlMessage");
+            collaboration.runtime.RuntimeStatusIdl.validate(message);
             if (!message.keySet().equals(fields) || message.containsValue(null)) throw new AssertionError("complete IDL fields");
             Map<String,Object> unified = (Map<String,Object>)record.get("unified");
+            if(!Objects.equals(record.get("missionId"),contract.get("missionId"))||!Objects.equals(((Map<String,Object>)record.get("taskAction")).get("actor"),unified.get("agentId")))throw new AssertionError("device status is not bound to its task action");
             Map<String,Object> restored = registry.normalizeStatus((String)record.get("protocol"), (Map<String,Object>)record.get("nativeRestored"));
             for (String key : Arrays.asList("agentId","role","route","x","y","z","speed","battery","rateHz","missionStatus"))
                 if (!Objects.equals(unified.get(key),restored.get(key))) throw new AssertionError(record.get("protocol")+" round trip "+key);

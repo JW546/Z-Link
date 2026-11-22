@@ -24,8 +24,8 @@ export function summary(event:Event){
 export const isReceive=(event:Event)=>text(event.operation).toUpperCase()==='SUBSCRIBE';
 export const publisher=(event:Event)=>text(isReceive(event)?event.publisherId:event.sourceId);
 export function sameMessage(publication:Event,receipt:Event){
- if(Number(publication.tick)!==Number(receipt.tick))return false;
  if(text(publication.topic)!==text(receipt.topic)||publisher(publication)!==publisher(receipt))return false;
  if(publication.messageId&&receipt.messageId)return publication.messageId===receipt.messageId;
+ if(Number(publication.tick)!==Number(receipt.tick))return false;
  return publication.timestamp===receipt.timestamp&&JSON.stringify(publication.payload??{})===JSON.stringify(receipt.payload??{});
 }

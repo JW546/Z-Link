@@ -34,6 +34,23 @@ public class VirtualDDSMessageBus {
         new ConcurrentHashMap<String, List<Consumer<DDSMessage>>>();
     private final List<DDSMessage> history = Collections.synchronizedList(new ArrayList<DDSMessage>());
     private final List<DDSMessage> droppedMessages = Collections.synchronizedList(new ArrayList<DDSMessage>());
+    private final Map<String, DDSMessage> heldPublications = new ConcurrentHashMap<>();
+
+    /** Publishes a real identifiable sample, but waits for an explicit virtual-time release. */
+    public DDSMessage holdPublication(String topic, String sourceId, String targetId, Map<String,Object> payload, DDSQoS qos) {
+        DDSTopic registered = ensureTopic(topic);
+        DDSMessage message = new DDSMessage(topic, sourceId, targetId, payload, qos == null ? registered.qos : qos);
+        history.add(message);
+        heldPublications.put(message.messageId, message);
+        return message;
+    }
+
+    public boolean releasePublication(DDSMessage message) {
+        if (heldPublications.remove(message.messageId) == null) return false;
+        List<Consumer<DDSMessage>> handlers = subscribers.get(message.topic);
+        if (handlers != null) deliver(message, handlers);
+        return true;
+    }
     private final ScheduledExecutorService scheduler;
     private final Random random;
 

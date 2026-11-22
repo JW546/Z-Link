@@ -117,6 +117,8 @@ public class FrontendApiServer {
         server.createContext("/api/simulation/environment", withCors(FrontendApiServer::simulationEnvironment));
         server.createContext("/api/simulation/scenarios", withCors(FrontendApiServer::simulationScenarios));
         server.createContext("/api/simulation/start", withCors(FrontendApiServer::simulationStart));
+        server.createContext("/api/simulation/campus-causality", withCors(FrontendApiServer::campusCausality));
+        server.createContext("/api/simulation/communication", withCors(FrontendApiServer::campusCommunication));
         server.createContext("/api/simulation/causality", withCors(FrontendApiServer::simulationCausality));
         server.createContext("/api/simulation/tick", withCors(FrontendApiServer::simulationTick));
         server.createContext("/api/simulation/stop", withCors(FrontendApiServer::simulationStop));
@@ -756,6 +758,16 @@ public class FrontendApiServer {
         response.put("ok", true);
         response.put("message", "Virtual traffic collaboration simulation started.");
         sendJson(exchange, 200, response);
+    }
+
+    private static void campusCausality(HttpExchange exchange) throws IOException {
+        requireMethod(exchange,"POST");JsonObject body=requestJson(exchange);
+        String task=body.has("task")?body.get("task").getAsString():"从西南大学到吾悦广场，优先安全，请无人机和路侧单元协同";
+        sendJson(exchange,200,new simulation.CampusCausalityComparison().compare(task,body.has("delayTicks")?body.get("delayTicks").getAsInt():3,body.has("ticks")?body.get("ticks").getAsInt():12));
+    }
+    private static void campusCommunication(HttpExchange exchange) throws IOException {
+        requireMethod(exchange,"POST");JsonObject body=requestJson(exchange);
+        sendJson(exchange,200,TRAFFIC_SIMULATION.configureCommunication(body.has("mode")?body.get("mode").getAsString():"NORMAL",body.has("delayTicks")?body.get("delayTicks").getAsInt():3,body.has("closureEdgeId")?body.get("closureEdgeId").getAsString():"",body.has("eventTick")?body.get("eventTick").getAsInt():1,body.has("holdUntilTick")?body.get("holdUntilTick").getAsInt():0));
     }
 
     private static void simulationCausality(HttpExchange exchange) throws IOException {
