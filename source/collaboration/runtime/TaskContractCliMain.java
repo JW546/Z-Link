@@ -125,17 +125,37 @@ public final class TaskContractCliMain {
         bundle.put("devices",List.of());
         if(simulated && pending.isEmpty()) {
             bundle.putAll(SimulatedTaskEvidence.build(contract));
-            output.println("[PASS] 完整任务与模拟设备状态的IDL编码、四类适配样例往返校验通过。");
-            output.println("字段映射（完整表保存在JSON的fieldMapping中）：");
-            output.println("IDL field | DJI-style | ROS 2 | Private JSON | AEP84 subset");
-            for(var row:SimulatedTaskEvidence.mapping())output.println(row.get("idlField")+" | "+row.get("DJI-STYLE")+" | "+row.get("ROS2-DDS")+" | "+row.get("GENERIC-PRIVATE-JSON")+" | "+row.get("AEP84-STANAG4586"));
-            if(policyTime)output.println("时限来源：模拟场景默认策略10分钟；原始输入未指定时限。");
         }
+        Map<String,Object> instance=new LinkedHashMap<>();
+        instance.put("missionId",contract.missionId);
+        instance.put("task",bundle.get("unifiedTask"));
+        List<Map<String,Object>> stateMessages=new ArrayList<>();
+        for(Object item:(List<?>)bundle.get("devices")) {
+            @SuppressWarnings("unchecked") Map<String,Object> record=(Map<String,Object>)item;
+            stateMessages.add(Map.of("missionId",record.get("missionId"),"idlType",record.get("idlType"),"idlMessage",record.get("idlMessage")));
+        }
+        instance.put("deviceStates",stateMessages);
+        instance.put("fieldSources",bundle.get("fieldSources"));
+        instance.put("stateSource",simulated?"SIMULATED_CONTEXT":"NO_DEVICE_SNAPSHOT");
+        Map<String,Object> result=new LinkedHashMap<>();
+        result.put("unifiedInstance",instance);result.putAll(bundle);
         Path absolute = file.toAbsolutePath();
         Files.createDirectories(absolute.getParent());
-        Files.writeString(absolute,new GsonBuilder().serializeNulls().setPrettyPrinting().create().toJson(bundle),StandardCharsets.UTF_8,StandardOpenOption.CREATE_NEW);
+        Files.writeString(absolute,new GsonBuilder().serializeNulls().setPrettyPrinting().create().toJson(result),StandardCharsets.UTF_8,StandardOpenOption.CREATE_NEW);
+        output.println("\n统一消息实例");
+        output.println("任务："+text);
+        output.println("任务编号："+contract.missionId);
+        output.println("结构化动作：");
+        for(var action:contract.deviceActions)output.println("  "+action.get("actor")+" -> "+action.get("action")+" -> "+action.get("target"));
+        output.println("数据来源：任务原文来自用户；"+(simulated?"设备身份绑定、位置和状态使用明确标注的软件模拟上下文。":"其他信息由运行上下文提供。"));
+        output.println("时限来源："+(hasDuration||hasDeadline?"用户输入。":policyTime?"上下文策略（"+contract.timeLimitMinutes+"分钟），不是用户输入。":"尚未指定。"));
         output.println("[GENERATED] " + absolute);
         output.println("设备：" + actors + "；截止时间（UTC）：" + contract.deadlineIso8601);
+        if(simulated && pending.isEmpty()) {
+            output.println("统一状态："+stateMessages.size()+"台任务参与设备；IDLE（空闲）、UNPLANNED（尚未规划）。");
+            output.println("查看顺序：unifiedInstance（完整统一任务与状态）→ fieldSources（来源）→ fieldMapping / roundTrip（辅助验证）。");
+            output.println("[PASS] IDL编码与受检字段往返一致性校验通过；未执行DDS消息投递或设备控制。");
+        }
         if(!pending.isEmpty())output.println("已生成任务草案，待补充：" + pending + "。尚未生成可发送的完整IDL任务消息。");
         output.println("请核对生成的任务类型、动作和约束。解析采用当前支持的规则，不能保证任意自然语言都被正确理解。");
         output.flush();

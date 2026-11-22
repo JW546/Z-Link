@@ -36,8 +36,16 @@ public class InteractiveSimulationEvidenceTest {
         }
     }
     private static JsonObject generate(Path file,String text)throws Exception {
-        TaskContractCliMain.run(new BufferedReader(new StringReader(text+"\n")),new PrintWriter(new StringWriter()),file,Instant.parse("2026-11-22T08:00:00.123456Z"));
-        return JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+        StringWriter terminal=new StringWriter();
+        TaskContractCliMain.run(new BufferedReader(new StringReader(text+"\n")),new PrintWriter(terminal),file,Instant.parse("2026-11-22T08:00:00.123456Z"));
+        check(!terminal.toString().contains("IDL field |"),"mapping details stay out of the primary terminal view");
+        var root=JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+        if(!root.get("unifiedTask").isJsonNull()) {
+            check(root.keySet().iterator().next().equals("unifiedInstance"),"complete unified instance is the first result section");
+            check(root.getAsJsonObject("unifiedInstance").get("task").equals(root.get("unifiedTask")),"presentation uses actual generated task");
+            check(root.getAsJsonObject("unifiedInstance").getAsJsonArray("deviceStates").size()==root.getAsJsonArray("devices").size(),"presentation includes only actual participants");
+        }
+        return root;
     }
     private static void verify(JsonObject root)throws Exception {
         var message=root.getAsJsonObject("unifiedTask").getAsJsonObject("idlMessage");
