@@ -15,9 +15,9 @@ public final class TaskContractCliMain {
         BufferedReader input = console == null
             ? new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))
             : new BufferedReader(console.reader());
-        PrintWriter output = console == null
-            ? new PrintWriter(new OutputStreamWriter(System.out, StandardCharsets.UTF_8), true)
-            : console.writer();
+        // Console.writer() may retain the Windows legacy code page even when
+        // PowerShell and stdout are configured for UTF-8. Use one output encoding.
+        PrintWriter output = new PrintWriter(new OutputStreamWriter(System.out, StandardCharsets.UTF_8), true);
         Instant now = Instant.now();
         Path file = Path.of("artifacts", "interactive-task-" + UUID.randomUUID() + ".json");
         try {

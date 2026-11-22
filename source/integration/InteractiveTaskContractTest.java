@@ -4,6 +4,7 @@ import collaboration.runtime.TaskContractCliMain;
 import com.google.gson.*;
 import java.io.*;
 import java.nio.file.*;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 
 public class InteractiveTaskContractTest {
@@ -16,11 +17,36 @@ public class InteractiveTaskContractTest {
             reject(directory.resolve("bad-coordinate.json"), "自车 CAR-X-1 前往校门\n校内\n91\n");
             reject(directory.resolve("ambiguous.json"), "无人车待命\n校内\n29\n106\n校门\n5\n");
             reject(directory.resolve("bad-time.json"), "自车 CAR-X-1 前往校门\n校内\n29\n106\n校门\n0\n");
+            verifyUtf8Process(directory);
             System.out.println("[PASS] Interactive input, independent outputs, explicit metadata, IDL consistency and invalid-input rejection");
         } finally {
             try (var files = Files.list(directory)) { for (Path file : files.toList()) Files.delete(file); }
             Files.delete(directory);
         }
+    }
+    private static void verifyUtf8Process(Path directory) throws Exception {
+        String classpath = java.util.Arrays.stream(System.getProperty("java.class.path").split(java.io.File.pathSeparator))
+            .map(entry -> Path.of(entry).toAbsolutePath().toString()).collect(java.util.stream.Collectors.joining(java.io.File.pathSeparator));
+        Process process = new ProcessBuilder(Path.of(System.getProperty("java.home"),"bin","java.exe").toString(),
+            "-Dfile.encoding=GBK", "-Dstdout.encoding=GBK", "-cp", classpath,
+            "collaboration.runtime.TaskContractCliMain").directory(directory.toFile()).start();
+        String task = "自车 CAR-UTF8-001 前往图书馆，优先安全。";
+        try (var input = process.getOutputStream()) {
+            input.write((task+"\n实验起点\n29.56\n106.55\n图书馆\n10\n").getBytes(StandardCharsets.UTF_8));
+        }
+        String output = new String(process.getInputStream().readAllBytes(),StandardCharsets.UTF_8);
+        String error = new String(process.getErrorStream().readAllBytes(),StandardCharsets.UTF_8);
+        check(process.waitFor()==0,"CLI process: "+error);
+        check(output.contains("请输入任务：") && output.contains("设备：") && !output.contains("\uFFFD"),"UTF-8 prompts with legacy default encoding");
+        Path artifacts = directory.resolve("artifacts");
+        try (var files = Files.list(artifacts)) {
+            for(Path file : files.toList()) {
+                var root = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+                check(task.equals(root.getAsJsonObject("contract").get("originalText").getAsString()),"Chinese stdin preserved in JSON");
+                Files.delete(file);
+            }
+        }
+        Files.delete(artifacts);
     }
     private static void verify(Path file, String text, String target, int minutes) throws Exception {
         String input = text + "\n新起点\n30.1\n107.2\n" + target + "\n" + minutes + "\n";
