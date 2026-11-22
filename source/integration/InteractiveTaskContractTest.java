@@ -11,14 +11,14 @@ public class InteractiveTaskContractTest {
     public static void main(String[] args) throws Exception {
         Path directory = Files.createTempDirectory("interactive-contract-");
         try {
-            verify(directory.resolve("one.json"), "自车 CAR-NEW-001 前往图书馆，优先安全。", "图书馆", 7);
-            verify(directory.resolve("two.json"), "无人机 UAV-NEW-002 侦察 B 区。", "B 区", 12);
+            verify(directory.resolve("one.json"), "自车 CAR-NEW-001 在7分钟内前往图书馆，优先安全。", "图书馆", 7);
+            verify(directory.resolve("two.json"), "无人机 UAV-NEW-002 在12分钟内侦察 B 区。", "", 12);
+            verifyDraft(directory.resolve("draft.json"),"自车 CAR-001 前往图书馆，优先安全。");
+            verifyDraft(directory.resolve("plain.json"),"去图书馆，优先安全。");
             reject(directory.resolve("empty.json"), "\n");
-            reject(directory.resolve("bad-coordinate.json"), "自车 CAR-X-1 前往校门\n校内\n91\n");
-            reject(directory.resolve("ambiguous.json"), "无人车待命\n校内\n29\n106\n校门\n5\n");
-            reject(directory.resolve("bad-time.json"), "自车 CAR-X-1 前往校门\n校内\n29\n106\n校门\n0\n");
+            reject(directory.resolve("bad-time.json"), "自车 CAR-X-1 在0分钟内前往校门\n");
             verifyUtf8Process(directory);
-            System.out.println("[PASS] Interactive input, independent outputs, explicit metadata, IDL consistency and invalid-input rejection");
+            System.out.println("[PASS] Single-sentence input, context binding, explicit missing fields, IDL readiness and UTF-8 round trip");
         } finally {
             try (var files = Files.list(directory)) { for (Path file : files.toList()) Files.delete(file); }
             Files.delete(directory);
@@ -32,7 +32,7 @@ public class InteractiveTaskContractTest {
             "collaboration.runtime.TaskContractCliMain").directory(directory.toFile()).start();
         String task = "自车 CAR-UTF8-001 前往图书馆，优先安全。";
         try (var input = process.getOutputStream()) {
-            input.write((task+"\n实验起点\n29.56\n106.55\n图书馆\n10\n").getBytes(StandardCharsets.UTF_8));
+            input.write((task+"\n").getBytes(StandardCharsets.UTF_8));
         }
         String output = new String(process.getInputStream().readAllBytes(),StandardCharsets.UTF_8);
         String error = new String(process.getErrorStream().readAllBytes(),StandardCharsets.UTF_8);
@@ -49,9 +49,10 @@ public class InteractiveTaskContractTest {
         Files.delete(artifacts);
     }
     private static void verify(Path file, String text, String target, int minutes) throws Exception {
-        String input = text + "\n新起点\n30.1\n107.2\n" + target + "\n" + minutes + "\n";
+        String input = text + "\n";
         Instant now = Instant.parse("2026-11-22T08:00:00Z");
-        TaskContractCliMain.run(new BufferedReader(new StringReader(input)),new PrintWriter(new StringWriter()),file,now);
+        TaskContractCliMain.run(new BufferedReader(new StringReader(input)),new PrintWriter(new StringWriter()),file,now,
+            java.util.Map.of("origin","设备当前位置","latitude",30.1,"longitude",107.2));
         JsonObject root = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
         JsonObject contract = root.getAsJsonObject("contract");
         JsonObject message = root.getAsJsonObject("unifiedTask").getAsJsonObject("idlMessage");
@@ -63,6 +64,18 @@ public class InteractiveTaskContractTest {
         check(message.getAsJsonArray("required_agents").size()==1,"no fixed devices");
         for (JsonElement element : contract.getAsJsonArray("deviceActions"))
             check(element.getAsJsonObject().get("deadlineIso8601").equals(message.get("deadline_iso8601")),"action deadline");
+    }
+    private static void verifyDraft(Path file,String text) throws Exception {
+        StringWriter output = new StringWriter();
+        TaskContractCliMain.run(new BufferedReader(new StringReader(text+"\n")),new PrintWriter(output),file,Instant.now());
+        var root=JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+        var contract=root.getAsJsonObject("contract");
+        check(root.get("status").getAsString().equals("AWAITING_CONTEXT_OR_CLARIFICATION"),"draft status");
+        check(root.get("unifiedTask").isJsonNull(),"no incomplete sendable IDL");
+        check(contract.get("source").isJsonNull() && contract.get("deadlineIso8601").isJsonNull(),"no invented origin or deadline");
+        check(contract.get("target").getAsString().equals("图书馆"),"natural destination");
+        check(!output.toString().contains("起点名称：") && !output.toString().contains("纬度（"),"no followup form prompts");
+        check(contract.getAsJsonArray("deviceActions").get(0).getAsJsonObject().get("action").getAsString().equals("NAVIGATE"),"ordinary navigation action");
     }
     private static void reject(Path file,String input) throws Exception {
         try {

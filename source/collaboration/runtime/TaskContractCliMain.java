@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.time.Instant;
 import java.util.*;
+import java.util.regex.*;
 
 /** Interactive task-contract generation; never synthesizes device observations. */
 public final class TaskContractCliMain {
@@ -30,49 +31,86 @@ public final class TaskContractCliMain {
     }
 
     public static void run(BufferedReader input, PrintWriter output, Path file, Instant issuedAt) throws IOException {
-        output.println("自然语言任务 → DSL契约 → IDL任务消息。此入口只生成文件，不发布消息，不生成设备状态。\n请使用明确设备编号（UAV-、CAR-、PEER-CAR-、RSU-开头）和动作；下列补充信息以你的输入为准。");
+        run(input, output, file, issuedAt, Map.of());
+    }
+
+    /** Context is supplied by the integrating device, never inferred as measured telemetry. */
+    public static void run(BufferedReader input, PrintWriter output, Path file, Instant issuedAt,
+                           Map<String,Object> context) throws IOException {
+        output.println("输入一句自然语言任务即可。未提供的定位、设备身份等信息由运行上下文补齐；当前未接入的信息将明确标记为待补充。此入口不发布消息，不生成设备状态。");
         String text = ask(input, output, "请输入任务：");
-        String origin = ask(input, output, "起点名称：");
-        double lat = number(ask(input, output, "起点WGS84纬度（-90至90）："), 90);
-        double lon = number(ask(input, output, "起点WGS84经度（-180至180）："), 180);
-        String target = ask(input, output, "任务目的地（区域任务可填写区域名）：");
-        int minutes;
-        try { minutes = Integer.parseInt(ask(input, output, "从现在起的任务时限（正整数分钟）：")); }
-        catch (NumberFormatException e) { throw new IllegalArgumentException("时限必须是正整数分钟"); }
-        if (minutes <= 0) throw new IllegalArgumentException("时限必须大于0");
         String missionId = "MSN-" + UUID.randomUUID();
-        Map<String,Object> coordinates = Map.of("latitude",lat,"longitude",lon,"coordinateSystem","WGS84");
+        Map<String,Object> coordinates = new LinkedHashMap<>();
+        if(context.containsKey("latitude") && context.containsKey("longitude")) {
+            coordinates.put("latitude",number(String.valueOf(context.get("latitude")),90));
+            coordinates.put("longitude",number(String.valueOf(context.get("longitude")),180));
+            coordinates.put("coordinateSystem","WGS84");
+        }
+        Matcher originMatch = Pattern.compile("从([^，。；,;]+?)出发").matcher(text);
+        String origin = originMatch.find() ? originMatch.group(1).trim() : (String)context.get("origin");
+        Matcher duration = Pattern.compile("(\\d+)\\s*分钟").matcher(text);
+        boolean hasDuration = duration.find();
+        if(hasDuration && Long.parseLong(duration.group(1)) <= 0) throw new IllegalArgumentException("任务时限必须大于0");
+        boolean hasDeadline = Pattern.compile("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:Z|[+-]\\d{2}:\\d{2})").matcher(text).find();
         MissionDslModel contract = MissionDslModel.fromText(text, missionId, origin, coordinates, issuedAt);
-        contract.target = target;
-        contract.timeLimitMinutes = minutes;
-        contract.deadlineIso8601 = issuedAt.plusSeconds(minutes * 60L).toString();
-        contract.routeRequirement.put("target",target);
-        contract.routeRequirement.put("timeLimitMinutes",minutes);
+        // Remove parser fallbacks for absent user/context facts.
+        contract.source = origin;
+        contract.routeRequirement.put("source",origin);
+        if(!hasDuration && !hasDeadline) {
+            contract.deadlineIso8601 = null;
+            contract.timeLimitMinutes = 0;
+            contract.routeRequirement.put("timeLimitMinutes",null);
+        }
+        if(contract.deviceActions.isEmpty() && !contract.target.isBlank()) {
+            Map<String,Object> action = new LinkedHashMap<>();
+            action.put("actor",context.getOrDefault("agentId","SELF"));
+            boolean negated = Pattern.compile("不要|禁止|无需|不去|不前往").matcher(text).find();
+            action.put("action",negated?"UNRESOLVED":"NAVIGATE"); action.put("target",contract.target);
+            action.put("sourceClause",text); action.put("requiresClarification",negated);
+            contract.deviceActions.add(action);
+        }
+        List<String> pending = new ArrayList<>();
+        if(coordinates.isEmpty())pending.add("originCoordinates: 等待设备定位或地图上下文");
+        if(!hasDuration && !hasDeadline)pending.add("deadline: 用户未指定，尚未应用时限策略");
         Set<String> actors = new LinkedHashSet<>();
-        if (contract.deviceActions.isEmpty()) throw new IllegalArgumentException("未识别到设备及动作，请明确填写设备编号和动作");
+        if(contract.deviceActions.isEmpty())pending.add("deviceActions: 未识别到明确动作");
         for (Map<String,Object> action : contract.deviceActions) {
             String actor = String.valueOf(action.get("actor"));
+            if(context.get("agentId") instanceof String && List.of("SELF","自车","无人车").contains(actor)) {
+                actor=(String)context.get("agentId"); action.put("actor",actor);
+            }
             if (!actor.matches("(?:UAV|CAR|PEER-CAR|RSU)-[A-Za-z0-9-]+"))
-                throw new IllegalArgumentException("设备需要明确编号：" + actor);
+                pending.add("actorBinding: " + actor + " 等待设备身份绑定");
             if (Boolean.TRUE.equals(action.get("requiresClarification")))
-                throw new IllegalArgumentException("动作或作用对象尚不明确：" + action.get("sourceClause"));
+                pending.add("action: 待澄清 " + action.get("sourceClause"));
             action.put("deadlineIso8601",contract.deadlineIso8601);
-            if (List.of("TRANSPORT","NAVIGATE").contains(action.get("action"))) action.put("target",target);
+            if(List.of("TRANSPORT","NAVIGATE").contains(action.get("action")) && contract.target.isBlank()) {
+                action.put("requiresClarification",true);pending.add("target: 未识别到目的地");
+            }
             actors.add(actor);
         }
-        Map<String,Object> message = RuntimeContractIdl.encode(contract, new ArrayList<>(actors));
+        contract.missingInfoHints = pending;
+        Map<String,Object> contractMap = contract.toMap();
+        if(!hasDuration && !hasDeadline) {
+            contractMap.put("timeLimitMinutes",null);
+            @SuppressWarnings("unchecked") Map<String,Object> fiveW=(Map<String,Object>)contractMap.get("fiveW");
+            fiveW.put("when",null);
+        }
         Map<String,Object> bundle = new LinkedHashMap<>();
         bundle.put("dataSource","TERMINAL_USER_INPUT");
         bundle.put("scope","Task contract generation only; no device telemetry or message delivery is asserted.");
-        bundle.put("explicitInputs",Map.of("origin",origin,"coordinates",coordinates,"target",target,"timeLimitMinutes",minutes));
-        bundle.put("contract",contract.toMap());
-        bundle.put("unifiedTask",Map.of("idlType","urban::RuntimeIntentContract","idlMessage",message));
+        bundle.put("runtimeContext",context);
+        bundle.put("status",pending.isEmpty()?"READY_FOR_IDL_ENCODING":"AWAITING_CONTEXT_OR_CLARIFICATION");
+        bundle.put("pendingFields",pending);
+        bundle.put("contract",contractMap);
+        bundle.put("unifiedTask",pending.isEmpty()?Map.of("idlType","urban::RuntimeIntentContract","idlMessage",RuntimeContractIdl.encode(contract,new ArrayList<>(actors))):null);
         bundle.put("devices",List.of());
         Path absolute = file.toAbsolutePath();
         Files.createDirectories(absolute.getParent());
-        Files.writeString(absolute,new GsonBuilder().setPrettyPrinting().create().toJson(bundle),StandardCharsets.UTF_8,StandardOpenOption.CREATE_NEW);
+        Files.writeString(absolute,new GsonBuilder().serializeNulls().setPrettyPrinting().create().toJson(bundle),StandardCharsets.UTF_8,StandardOpenOption.CREATE_NEW);
         output.println("[GENERATED] " + absolute);
         output.println("设备：" + actors + "；截止时间（UTC）：" + contract.deadlineIso8601);
+        if(!pending.isEmpty())output.println("已生成任务草案，待补充：" + pending + "。尚未生成可发送的完整IDL任务消息。");
         output.println("请核对生成的任务类型、动作和约束。解析采用当前支持的规则，不能保证任意自然语言都被正确理解。");
         output.flush();
     }
