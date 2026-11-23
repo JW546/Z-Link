@@ -41,7 +41,18 @@ public class InteractiveSimulationEvidenceTest {
         check(!terminal.toString().contains("IDL field |"),"mapping details stay out of the primary terminal view");
         var root=JsonParser.parseString(Files.readString(file)).getAsJsonObject();
         if(!root.get("unifiedTask").isJsonNull()) {
-            check(root.keySet().iterator().next().equals("unifiedInstance"),"complete unified instance is the first result section");
+            check(root.keySet().iterator().next().equals("nativeBatch"),"source batch comes first");
+            check(root.getAsJsonObject("nativeBatch").getAsJsonArray("messages").size()==4,"four source frames in one batch");
+            check(root.getAsJsonObject("unifiedBatch").getAsJsonArray("messages").size()==4,"four translated frames in one batch");
+            var source=root.getAsJsonObject("nativeBatch").deepCopy();
+            source.getAsJsonArray("messages").get(0).getAsJsonObject().getAsJsonObject("payload").addProperty("speedMps",7.25);
+            var changed=new Gson().toJsonTree(NativeMessageBatch.translate(source.toString())).getAsJsonObject();
+            check(changed.getAsJsonArray("messages").get(0).getAsJsonObject().getAsJsonObject("idlMessage").get("speed_mps").getAsDouble()==7.25,"modified source payload drives translated output");
+            var incomplete=source.deepCopy();
+            incomplete.getAsJsonArray("messages").get(0).getAsJsonObject().getAsJsonObject("payload").remove("speedMps");
+            try{NativeMessageBatch.translate(incomplete.toString());throw new AssertionError("missing speed silently defaulted");}catch(IllegalArgumentException expected){}
+            source.getAsJsonArray("messages").get(0).getAsJsonObject().addProperty("protocol","UNSUPPORTED");
+            try{NativeMessageBatch.translate(source.toString());throw new AssertionError("unsupported protocol accepted");}catch(IllegalArgumentException expected){}
             check(root.getAsJsonObject("unifiedInstance").get("task").equals(root.get("unifiedTask")),"presentation uses actual generated task");
             check(root.getAsJsonObject("unifiedInstance").getAsJsonArray("deviceStates").size()==root.getAsJsonArray("devices").size(),"presentation includes only actual participants");
         }

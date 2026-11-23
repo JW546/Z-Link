@@ -12,6 +12,18 @@ import java.util.regex.*;
 /** Interactive task generation with an explicitly labelled software simulation context. */
 public final class TaskContractCliMain {
     public static void main(String[] args) throws Exception {
+        if(args.length>0) {
+            if(args.length!=3 || !args[0].equals("--translate"))throw new IllegalArgumentException("Usage: --translate input.json output.json");
+            Path inputFile=Path.of(args[1]),outputFile=Path.of(args[2]).toAbsolutePath();
+            var json=new GsonBuilder().serializeNulls().setPrettyPrinting().create();
+            var inputTree=com.google.gson.JsonParser.parseString(Files.readString(inputFile,StandardCharsets.UTF_8));
+            if(inputTree.isJsonObject() && inputTree.getAsJsonObject().has("nativeBatch"))inputTree=inputTree.getAsJsonObject().get("nativeBatch");
+            var translated=NativeMessageBatch.translate(json.toJson(inputTree));
+            Files.createDirectories(outputFile.getParent());
+            Files.writeString(outputFile,json.toJson(translated),StandardCharsets.UTF_8,StandardOpenOption.CREATE_NEW);
+            System.out.println("[GENERATED] "+outputFile);
+            return;
+        }
         var console = System.console();
         BufferedReader input = console == null
             ? new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))
@@ -138,6 +150,12 @@ public final class TaskContractCliMain {
         instance.put("fieldSources",bundle.get("fieldSources"));
         instance.put("stateSource",simulated?"SIMULATED_CONTEXT":"NO_DEVICE_SNAPSHOT");
         Map<String,Object> result=new LinkedHashMap<>();
+        if(simulated && pending.isEmpty()) {
+            var nativeBatch=NativeMessageBatch.fromExamples(contract.missionId,(List<?>)bundle.get("protocolExamples"));
+            // Translate the serialized input batch rather than copying precomputed IDL examples.
+            result.put("nativeBatch",nativeBatch);
+            result.put("unifiedBatch",NativeMessageBatch.translate(new GsonBuilder().create().toJson(nativeBatch)));
+        }
         result.put("unifiedInstance",instance);result.putAll(bundle);
         Path absolute = file.toAbsolutePath();
         Files.createDirectories(absolute.getParent());
@@ -153,7 +171,8 @@ public final class TaskContractCliMain {
         output.println("设备：" + actors + "；截止时间（UTC）：" + contract.deadlineIso8601);
         if(simulated && pending.isEmpty()) {
             output.println("统一状态："+stateMessages.size()+"台任务参与设备；IDLE（空闲）、UNPLANNED（尚未规划）。");
-            output.println("查看顺序：unifiedInstance（完整统一任务与状态）→ fieldSources（来源）→ fieldMapping / roundTrip（辅助验证）。");
+            output.println("查看顺序：nativeBatch（四类来源格式报文集合）→ unifiedBatch（整段输入翻译后的统一消息集合）→ unifiedInstance（任务与参与设备）。");
+            output.println("输入报文为构造的适配样例，非真实厂商抓包；来源通过sourceMessageId与输出逐条对应，可修改输入文件后用--translate重新转换。");
             output.println("[PASS] IDL编码与受检字段往返一致性校验通过；未执行DDS消息投递或设备控制。");
         }
         if(!pending.isEmpty())output.println("已生成任务草案，待补充：" + pending + "。尚未生成可发送的完整IDL任务消息。");
