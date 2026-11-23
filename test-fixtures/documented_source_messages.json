@@ -256,8 +256,8 @@
         "note": "Battery and rate are simulation context, absent from Message #101; ground/origin heights are declared scenario assumptions"
       },
       "sourceReferences": [
-        "D:\\电脑管家迁移文件\\微信聊天记录搬家\\xwechat_files\\wxid_3gbq7git9qgw22_a78e\\msg\\file\\2026-07\\AEP-84 VOLI EDA V1 E.pdf",
-        "PDF pages 67, 114-115; printed pages 4-15, 4-62 to 4-63; Section 1.7.2 and Table 4-24"
+        "AEP-84 Volume I, Edition A Version 1, April 2017",
+        "Section 1.7.2; Table 4-24, Message #101; printed pages 4-15 and 4-62 to 4-63"
       ],
       "sourceDocumentSha256": "dcbc1d43458abce611c749c367a4befd570d605174ec99b794403141c9241738",
       "representation": "Selected field values keyed by standard Unique ID; JSON keys are our projection, not standard wire encoding; wrapper/checksum not decoded",
