@@ -42,7 +42,6 @@ public final class NativeMessageBatch {
             out.put("timestampSource",receptionTime?"RECEPTION_ENVELOPE":"SOURCE_PAYLOAD");
             if(documented) {
                 out.put("conversionEvidence",DocumentedTelemetryInput.evidence(protocol));
-                out.put("sourceReferences",entry.getOrDefault("sourceReferences",List.of()));
             }
             out.put("idlType","urban::RuntimeAgentStatus");out.put("idlMessage",idl);
             translated.add(out);

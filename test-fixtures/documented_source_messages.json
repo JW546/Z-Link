@@ -16,10 +16,6 @@
         "publishRateHz": 2.0,
         "note": "Scenario configuration, not extracted telemetry"
       },
-      "sourceReferences": [
-        "https://developer.dji.com/doc/cloud-api-tutorial/en/api-reference/pilot-to-cloud/mqtt/aircraft/properties.html",
-        "https://github.com/dji-sdk/Cloud-API-Doc/blob/master/docs/en/60.api-reference/10.pilot-to-cloud/00.mqtt/00.topic-definition.md"
-      ],
       "payload": {
         "tid": "65717bf1-aee7-4abb-8ea3-9b1908548d74",
         "bid": "cf5ad2e6-2f32-4b59-980e-d5c9ee412805",
@@ -52,10 +48,6 @@
         "coordinateFrame": "ENU:29.56,106.55,0.0",
         "note": "A configured origin and ENU axes binding for this test odom frame; not assumed for arbitrary ROS frames"
       },
-      "sourceReferences": [
-        "https://github.com/ros2/common_interfaces/blob/humble/nav_msgs/msg/Odometry.msg",
-        "https://github.com/ros2/common_interfaces/blob/humble/sensor_msgs/msg/BatteryState.msg"
-      ],
       "payload": {
         "odometry": {
           "header": {
@@ -237,8 +229,7 @@
           "missionStatus": "IDLE"
         },
         "compatibility_note": "Mapped from private peer-car JSON into unified DDS status."
-      },
-      "sourceReferences": []
+      }
     },
     {
       "sourceMessageId": "AEP84-101-1",
@@ -255,11 +246,6 @@
         "simulatedBatteryPct": 65.0,
         "note": "Battery and rate are simulation context, absent from Message #101; ground/origin heights are declared scenario assumptions"
       },
-      "sourceReferences": [
-        "AEP-84 Volume I, Edition A Version 1, April 2017",
-        "Section 1.7.2; Table 4-24, Message #101; printed pages 4-15 and 4-62 to 4-63"
-      ],
-      "sourceDocumentSha256": "dcbc1d43458abce611c749c367a4befd570d605174ec99b794403141c9241738",
       "representation": "Selected field values keyed by standard Unique ID; JSON keys are our projection, not standard wire encoding; wrapper/checksum not decoded",
       "payload": {
         "messageType": 101,

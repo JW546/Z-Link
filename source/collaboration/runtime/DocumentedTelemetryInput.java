@@ -59,7 +59,6 @@ public final class DocumentedTelemetryInput {
         if(protocol.equals("AEP84-MSG101-FIELDS"))return Map.of(
             "inputKind","STANDARD_DEFINED_FIELDS_SYNTHETIC_VALUES_NOT_CAPTURE",
             "representation","Project JSON projection of selected Message #101 fields, not the binary DLI wrapper or a complete wire message",
-            "source","AEP-84 Volume I Edition A Version 1, April 2017; PDF pages 67 and 114-115; printed 4-15 and 4-62 to 4-63",
             "transformations",List.of("0101.04/.05 radians -> local east/north metres","0101.01 UTC seconds -> epoch milliseconds","0101.08/.09/.10 north/east/down components -> scalar magnitude","Altitude Type 2 (AGL) requires explicitly configured ground height and origin height","Battery and publish rate come from labelled simulation context; mission state/route UNKNOWN"),
             "roundTrip","Not lossless; original fields retained in source file. Attitude, acceleration and velocity direction are not represented in the unified status.");
         return Map.of("inputKind","DOCUMENTATION_BASED_SYNTHETIC_VALUES_NOT_DEVICE_CAPTURE",

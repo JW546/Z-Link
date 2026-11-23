@@ -7,6 +7,16 @@ public class DocumentedSourceAdapterTest {
     public static void main(String[] args)throws Exception {
         JsonObject source=JsonParser.parseString(Files.readString(Path.of("test-fixtures/documented_source_messages.json"))).getAsJsonObject();
         JsonObject out=new Gson().toJsonTree(NativeMessageBatch.translate(source.toString())).getAsJsonObject();
+        for(var item:source.getAsJsonArray("messages")) {
+            var entry=item.getAsJsonObject();
+            check(!entry.has("sourceReferences") && !entry.has("sourceDocumentSha256"),"input has no reference metadata");
+        }
+        for(var item:out.getAsJsonArray("messages")) {
+            var entry=item.getAsJsonObject();
+            check(!entry.has("sourceReferences"),"output omits reference metadata");
+            if(entry.has("conversionEvidence"))check(!entry.getAsJsonObject("conversionEvidence").has("source"),"conversion notes omit document citations");
+            check(entry.has("dataSource"),"test data classification retained");
+        }
         JsonObject dji=out.getAsJsonArray("messages").get(0).getAsJsonObject().getAsJsonObject("idlMessage");
         check(Math.abs(dji.get("position_x_m").getAsDouble()-Math.toRadians(.0002)*6378137*Math.cos(Math.toRadians(29.56)))<.00001,"DJI longitude projects to east metres");
         check(Math.abs(dji.get("position_y_m").getAsDouble()-Math.toRadians(.0001)*6378137)<.00001,"DJI latitude projects to north metres");
