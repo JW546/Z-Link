@@ -15,14 +15,20 @@ public class DocumentedSourceAdapterTest {
         check(ros.get("speed_mps").getAsDouble()==5.0,"ROS linear vector magnitude");
         check(ros.get("battery_pct").getAsDouble()==84.0,"ROS fraction to percent");
         check(ros.get("mission_status").getAsString().equals("UNKNOWN"),"no invented mission state");
-        check(out.has("unverifiedSources"),"AEP84 limitation retained");
+        JsonObject aep=out.getAsJsonArray("messages").get(3).getAsJsonObject().getAsJsonObject("idlMessage");
+        check(aep.get("message_type").getAsString().equals("101"),"correct inertial-state message number");
+        check(aep.get("speed_mps").getAsDouble()==13.0,"AEP84 north east down vector magnitude");
+        check(Math.abs(aep.get("position_y_m").getAsDouble()-Math.toRadians(.0001)*6378137)<.00001,"radians to metres");
+        check(aep.get("position_z_m").getAsDouble()==120,"AGL plus ground minus origin height");
+        check(!out.has("unverifiedSources"),"provided standard now supports documented field subset");
         var broken=source.deepCopy();
         broken.getAsJsonArray("messages").get(1).getAsJsonObject().getAsJsonObject("payload").getAsJsonObject("battery").addProperty("percentage",84);
         reject(broken);
         broken=source.deepCopy();
         broken.getAsJsonArray("messages").get(0).getAsJsonObject().getAsJsonObject("payload").getAsJsonObject("data").remove("horizontal_speed");reject(broken);
         broken=source.deepCopy();broken.getAsJsonArray("messages").get(1).getAsJsonObject().getAsJsonObject("context").addProperty("poseFrameId","map");reject(broken);
-        System.out.println("[PASS] Documentation-based DJI/ROS input, coordinate and unit conversion, provenance and invalid-source rejection");
+        broken=source.deepCopy();broken.getAsJsonArray("messages").get(3).getAsJsonObject().getAsJsonObject("payload").getAsJsonObject("fields").addProperty("0101.04",29.56);reject(broken);
+        System.out.println("[PASS] Documented DJI/ROS/AEP84 field inputs, coordinate and unit conversion, provenance and invalid-source rejection");
     }
     private static void reject(JsonObject value){try{NativeMessageBatch.translate(value.toString());throw new AssertionError("invalid source accepted");}catch(IllegalArgumentException expected){}}
     private static void check(boolean ok,String reason){if(!ok)throw new AssertionError(reason);}
