@@ -28,8 +28,9 @@ public final class NativeMessageBatch {
             if(sourceId.isBlank()||!identifiers.add(sourceId))throw new IllegalArgumentException("Missing or duplicate sourceMessageId");
             if(!(entry.get("payload") instanceof Map<?,?>))throw new IllegalArgumentException("Missing source payload");
             Map<String,Object> payload=(Map<String,Object>)entry.get("payload");
-            requireSourceFields(protocol,payload);
-            Map<String,Object> state=registry.normalizeStatus(protocol,payload);
+            boolean documented=DocumentedTelemetryInput.supports(protocol);
+            if(!documented)requireSourceFields(protocol,payload);
+            Map<String,Object> state=documented?DocumentedTelemetryInput.normalize(protocol,payload,entry):registry.normalizeStatus(protocol,payload);
             if(!protocol.equals(state.get("protocol")))throw new IllegalArgumentException("Protocol/payload mismatch");
             boolean receptionTime=protocol.equals("DJI-STYLE")||protocol.equals("AEP84-STANAG4586");
             Instant received=Instant.parse(Objects.toString(entry.get("receivedAtIso8601"),""));
@@ -39,11 +40,16 @@ public final class NativeMessageBatch {
             out.put("sourceMessageId",sourceId);out.put("missionId",mission);
             out.put("dataSource",Objects.toString(entry.get("dataSource"),"UNVERIFIED_EXTERNAL_INPUT"));
             out.put("timestampSource",receptionTime?"RECEPTION_ENVELOPE":"SOURCE_PAYLOAD");
+            if(documented) {
+                out.put("conversionEvidence",DocumentedTelemetryInput.evidence(protocol));
+                out.put("sourceReferences",entry.getOrDefault("sourceReferences",List.of()));
+            }
             out.put("idlType","urban::RuntimeAgentStatus");out.put("idlMessage",idl);
             translated.add(out);
         }
         Map<String,Object> result=new LinkedHashMap<>();
         result.put("missionId",mission);result.put("messages",translated);
+        if(batch.containsKey("unverifiedSources"))result.put("unverifiedSources",batch.get("unverifiedSources"));
         result.put("scope","Source-format JSON to unified IDL JSON; no wire-format decoding or DDS delivery asserted. Missing protocol metadata uses encoder defaults.");
         return result;
     }

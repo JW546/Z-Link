@@ -1,0 +1,252 @@
+{
+  "missionId": "MSN-DOCUMENTED-INPUT-001",
+  "purpose": "Independent fixtures following cited interface structures. Numeric values are constructed; not live traffic. ROS wrapper is project-defined; DJI data is a selected property subset.",
+  "messages": [
+    {
+      "sourceMessageId": "DJI-OSD-1",
+      "protocol": "DJI-CLOUD-OSD",
+      "dataSource": "DOCUMENTATION_BASED_SYNTHETIC_VALUES_NOT_CAPTURE",
+      "topic": "thing/product/DJI-TEST-001/osd",
+      "receivedAtIso8601": "2026-11-23T12:00:00.123Z",
+      "coordinateFrame": "ENU:29.56,106.55,0.0",
+      "context": {
+        "originLatitude": 29.56,
+        "originLongitude": 106.55,
+        "originEllipsoidHeightM": 0.0,
+        "publishRateHz": 2.0,
+        "note": "Scenario configuration, not extracted telemetry"
+      },
+      "sourceReferences": [
+        "https://developer.dji.com/doc/cloud-api-tutorial/en/api-reference/pilot-to-cloud/mqtt/aircraft/properties.html",
+        "https://github.com/dji-sdk/Cloud-API-Doc/blob/master/docs/en/60.api-reference/10.pilot-to-cloud/00.mqtt/00.topic-definition.md"
+      ],
+      "payload": {
+        "tid": "65717bf1-aee7-4abb-8ea3-9b1908548d74",
+        "bid": "cf5ad2e6-2f32-4b59-980e-d5c9ee412805",
+        "timestamp": 1795435200123,
+        "data": {
+          "latitude": 29.5601,
+          "longitude": 106.5502,
+          "height": 120.0,
+          "horizontal_speed": 8.5,
+          "vertical_speed": 0.5,
+          "mode_code": 0,
+          "battery": {
+            "capacity_percent": 78
+          }
+        }
+      }
+    },
+    {
+      "sourceMessageId": "ROS-STANDARD-1",
+      "protocol": "ROS2-STANDARD-TELEMETRY",
+      "dataSource": "OFFICIAL_MESSAGE_DEFINITION_SYNTHETIC_VALUES_NOT_CAPTURE",
+      "receivedAtIso8601": "2026-11-23T12:00:00.123Z",
+      "coordinateFrame": "ENU:29.56,106.55,0.0",
+      "context": {
+        "agentId": "CAR-ROS-001",
+        "role": "EGO_CAR",
+        "publishRateHz": 2.0,
+        "poseFrameId": "odom",
+        "axisConvention": "ENU_AXES_METRES",
+        "coordinateFrame": "ENU:29.56,106.55,0.0",
+        "note": "A configured origin and ENU axes binding for this test odom frame; not assumed for arbitrary ROS frames"
+      },
+      "sourceReferences": [
+        "https://github.com/ros2/common_interfaces/blob/humble/nav_msgs/msg/Odometry.msg",
+        "https://github.com/ros2/common_interfaces/blob/humble/sensor_msgs/msg/BatteryState.msg"
+      ],
+      "payload": {
+        "odometry": {
+          "header": {
+            "stamp": {
+              "sec": 1795435200,
+              "nanosec": 123000000
+            },
+            "frame_id": "odom"
+          },
+          "child_frame_id": "base_link",
+          "pose": {
+            "pose": {
+              "position": {
+                "x": 10.0,
+                "y": 6.0,
+                "z": 0.0
+              },
+              "orientation": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0,
+                "w": 1.0
+              }
+            },
+            "covariance": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "twist": {
+            "twist": {
+              "linear": {
+                "x": 3.0,
+                "y": 4.0,
+                "z": 0.0
+              },
+              "angular": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.1
+              }
+            },
+            "covariance": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "battery": {
+          "header": {
+            "stamp": {
+              "sec": 1795435200,
+              "nanosec": 123000000
+            },
+            "frame_id": "battery_link"
+          },
+          "voltage": 24.0,
+          "temperature": 25.0,
+          "current": -2.0,
+          "charge": 8.4,
+          "capacity": 10.0,
+          "design_capacity": 10.0,
+          "percentage": 0.84,
+          "power_supply_status": 2,
+          "power_supply_health": 1,
+          "power_supply_technology": 2,
+          "present": true,
+          "cell_voltage": [
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0
+          ],
+          "cell_temperature": [
+            25.0,
+            25.0,
+            25.0,
+            25.0,
+            25.0,
+            25.0
+          ],
+          "location": "main",
+          "serial_number": "TEST-BATTERY"
+        }
+      }
+    },
+    {
+      "sourceMessageId": "PRIVATE-1",
+      "protocol": "GENERIC-PRIVATE-JSON",
+      "dataSource": "PROJECT_DEFINED_PRIVATE_JSON_NOT_VENDOR_STANDARD",
+      "receivedAtIso8601": "2026-11-23T12:54:38.002Z",
+      "coordinateFrame": "ENU:29.56,106.55,0",
+      "payload": {
+        "protocol": "GENERIC-PRIVATE-JSON",
+        "message": "peer_status_v1",
+        "device_id": "PEER-CAR-ADAPTER-3",
+        "vendor_payload": {
+          "agentId": "PEER-CAR-ADAPTER-3",
+          "protocol": "GENERIC-PRIVATE-JSON",
+          "role": "PEER_CAR",
+          "timestamp": 1795438478002,
+          "x": 15.0,
+          "y": 9.0,
+          "z": 0.0,
+          "speed": 0.0,
+          "battery": 100.0,
+          "rateHz": 2.0,
+          "route": "UNPLANNED",
+          "missionStatus": "IDLE"
+        },
+        "compatibility_note": "Mapped from private peer-car JSON into unified DDS status."
+      },
+      "sourceReferences": []
+    }
+  ],
+  "unverifiedSources": [
+    {
+      "protocol": "AEP84-STANAG4586",
+      "status": "EXCLUDED_PENDING_AUTHORIZED_FIELD_DEFINITION",
+      "reason": "Official catalogue verified, complete message field specification not obtained; do not pass the old constructed subset off as a verified standard message.",
+      "catalogue": "https://quicksearch.dla.mil/qsDocDetails.aspx?ident_number=275263"
+    }
+  ]
+}

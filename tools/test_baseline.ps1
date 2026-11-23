@@ -363,7 +363,11 @@ try {
   & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot "tools\e2e_intent_collaboration_test.ps1") -BaseUrl "http://127.0.0.1:$port/api"
   if ($LASTEXITCODE -ne 0) { throw "Intent collaboration E2E test failed." }
 
-  Write-Host "[BASELINE] Test baseline passed."
+& $javacExe -encoding UTF-8 -sourcepath (Join-Path $repoRoot "source") -cp $classpath -d $outDir (Join-Path $repoRoot "source\collaboration\runtime\DocumentedTelemetryInput.java") (Join-Path $repoRoot "source\collaboration\runtime\NativeMessageBatch.java") (Join-Path $repoRoot "source\integration\DocumentedSourceAdapterTest.java")
+if ($LASTEXITCODE -ne 0) { throw "Documented source adapter compile failed." }
+& $javaExe -cp $classpath integration.DocumentedSourceAdapterTest
+if ($LASTEXITCODE -ne 0) { throw "Documented source adapter test failed." }
+Write-Host "[BASELINE] Test baseline passed."
 } finally {
   if ($apiProcess -and -not $apiProcess.HasExited) {
     Stop-Process -Id $apiProcess.Id -Force
