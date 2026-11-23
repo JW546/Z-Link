@@ -41,10 +41,11 @@ public class InteractiveSimulationEvidenceTest {
         check(!terminal.toString().contains("IDL field |"),"mapping details stay out of the primary terminal view");
         var root=JsonParser.parseString(Files.readString(file)).getAsJsonObject();
         if(!root.get("unifiedTask").isJsonNull()) {
-            check(root.keySet().iterator().next().equals("nativeBatch"),"source batch comes first");
-            check(root.getAsJsonObject("nativeBatch").getAsJsonArray("messages").size()==4,"four source frames in one batch");
-            check(root.getAsJsonObject("unifiedBatch").getAsJsonArray("messages").size()==4,"four translated frames in one batch");
-            var source=root.getAsJsonObject("nativeBatch").deepCopy();
+            check(!root.has("nativeBatch") && !root.has("unifiedBatch"),"batches are separate files");
+            var source=JsonParser.parseString(Files.readString(Path.of(root.get("sourceBatchFile").getAsString()))).getAsJsonObject();
+            var unified=JsonParser.parseString(Files.readString(Path.of(root.get("unifiedBatchFile").getAsString()))).getAsJsonObject();
+            check(source.getAsJsonArray("messages").size()==4 && !source.has("unifiedBatch"),"input only");
+            check(unified.getAsJsonArray("messages").size()==4 && !unified.has("nativeBatch"),"output only");
             source.getAsJsonArray("messages").get(0).getAsJsonObject().getAsJsonObject("payload").addProperty("speedMps",7.25);
             var changed=new Gson().toJsonTree(NativeMessageBatch.translate(source.toString())).getAsJsonObject();
             check(changed.getAsJsonArray("messages").get(0).getAsJsonObject().getAsJsonObject("idlMessage").get("speed_mps").getAsDouble()==7.25,"modified source payload drives translated output");
