@@ -42,7 +42,7 @@ outputs/
 results/
 artifacts/
 logs/
-runtime/
+/runtime/
 
 # ==========================
 # IDE

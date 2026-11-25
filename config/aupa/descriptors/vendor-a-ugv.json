@@ -1,0 +1,93 @@
+{
+  "descriptorId": "vendor-a-ugv",
+  "descriptorVersion": "1.0",
+  "manufacturer": "Vendor-A",
+  "model": "Patrol-A",
+  "deviceType": "PEER_CAR",
+  "protocolName": "VENDOR-A-JSON",
+  "protocolVersion": "1.0",
+  "encoding": "JSON",
+  "coordinateSystem": "WGS84",
+  "originLatitude": 29.56,
+  "originLongitude": 106.55,
+  "originAltitude": 0.0,
+  "fields": {
+    "device.identity": {
+      "sourceField": "device_id",
+      "semantic": "device.identity",
+      "dataType": "string",
+      "unit": "none",
+      "required": true
+    },
+    "device.role": {
+      "sourceField": "role",
+      "semantic": "device.role",
+      "dataType": "string",
+      "unit": "none",
+      "required": true
+    },
+    "route.id": {
+      "sourceField": "route",
+      "semantic": "route.id",
+      "dataType": "string",
+      "unit": "none",
+      "required": true
+    },
+    "time.unix_ms": {
+      "sourceField": "timestamp",
+      "semantic": "time.unix_ms",
+      "dataType": "int64",
+      "unit": "ms",
+      "required": true
+    },
+    "geo.latitude": {
+      "sourceField": "gps_lat",
+      "semantic": "geo.latitude",
+      "dataType": "float64",
+      "unit": "degree",
+      "required": true
+    },
+    "geo.longitude": {
+      "sourceField": "gps_lon",
+      "semantic": "geo.longitude",
+      "dataType": "float64",
+      "unit": "degree",
+      "required": true
+    },
+    "geo.altitude": {
+      "sourceField": "altitude",
+      "semantic": "geo.altitude",
+      "dataType": "float64",
+      "unit": "m",
+      "required": true
+    },
+    "motion.speed": {
+      "sourceField": "velocity",
+      "semantic": "motion.speed",
+      "dataType": "float64",
+      "unit": "km/h",
+      "required": true
+    },
+    "energy.battery": {
+      "sourceField": "battery_level",
+      "semantic": "energy.battery",
+      "dataType": "float64",
+      "unit": "%",
+      "required": true
+    },
+    "motion.publish_rate": {
+      "sourceField": "publish_rate_hz",
+      "semantic": "motion.publish_rate",
+      "dataType": "float64",
+      "unit": "Hz",
+      "required": true
+    },
+    "mission.status": {
+      "sourceField": "mission_status",
+      "semantic": "mission.status",
+      "dataType": "string",
+      "unit": "none",
+      "required": true
+    }
+  }
+}
