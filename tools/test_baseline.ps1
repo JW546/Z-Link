@@ -1,4 +1,4 @@
-param(
+﻿param(
   [int]$ApiPort = 18108,
   [switch]$WithFrontendBuild
 )
@@ -328,8 +328,12 @@ Write-Host "[BASELINE] Run evaluation service test"
 if ($LASTEXITCODE -ne 0) { throw "Evaluation service test failed." }
 
 Write-Host "[BASELINE] Start backend API on http://127.0.0.1:$port/api"
+# Start-Process joins ArgumentList items into one Windows command line.
+# Quote the complete classpath explicitly so paths containing spaces or
+# non-ASCII characters (for example, "Z-Link - 副本") are passed as one JVM argument.
+$apiArguments = '-Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -cp "' + $classpath + '" server.FrontendApiServer ' + $port
 $apiProcess = Start-Process -FilePath $javaExe `
-  -ArgumentList @("-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8", "-cp", $classpath, "server.FrontendApiServer", "$port") `
+  -ArgumentList $apiArguments `
   -WorkingDirectory $repoRoot `
   -RedirectStandardOutput $apiOut `
   -RedirectStandardError $apiErr `

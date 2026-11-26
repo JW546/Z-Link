@@ -4,6 +4,8 @@ import java.io.Closeable;
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Accepts vendor-native device status frames and publishes normalized
@@ -16,15 +18,34 @@ public class ExternalDeviceStatusIngress implements Closeable {
 
     private final ProtocolAdapterRegistry registry;
     private final LocalDDSClient client;
+    private final String testId;
+    /**
+     * The sequence is scoped to the logical device, not to the ingress socket
+     * or to the descriptor. The AtomicLong instance is also used as the
+     * per-device monitor so allocation and IDL generation are atomic together.
+     */
+    private final ConcurrentHashMap<String, AtomicLong> sequenceByAgent =
+        new ConcurrentHashMap<>();
 
     public ExternalDeviceStatusIngress(
             String host,
             int port,
             ProtocolAdapterRegistry registry) throws IOException {
 
+        this(host, port, registry, null);
+    }
+
+    /** Optional stress-test metadata. The default constructor keeps normal messages unchanged. */
+    public ExternalDeviceStatusIngress(
+            String host,
+            int port,
+            ProtocolAdapterRegistry registry,
+            String testId) throws IOException {
+
         this.registry = registry == null
             ? ProtocolAdapterRegistry.loadDefault()
             : registry;
+        this.testId = testId == null || testId.isBlank() ? null : testId;
 
         this.client = new LocalDDSClient(
             host,
@@ -76,6 +97,9 @@ public class ExternalDeviceStatusIngress implements Closeable {
 
         normalized.put("role", profile.role.name());
         normalized.put("protocol", profile.protocol);
+        if (testId != null) {
+            normalized.put("testId", testId);
+        }
 
         if (!normalized.containsKey("route")
                 || normalized.get("route") == null
@@ -122,10 +146,10 @@ public class ExternalDeviceStatusIngress implements Closeable {
         // Generate the final unified IDL message.
         normalized.put(
             "idlMessage",
-            RuntimeStatusIdl.encode(
+            encodeWithDeviceSequence(
+                profile.agentId,
                 normalized,
-                frameId,
-                0
+                frameId
             )
         );
 
@@ -139,5 +163,37 @@ public class ExternalDeviceStatusIngress implements Closeable {
 
     public void close() {
         client.close();
+    }
+
+    private Map<String, Object> encodeWithDeviceSequence(
+            String logicalAgentId,
+            Map<String, Object> normalized,
+            String frameId) {
+
+        AtomicLong counter = sequenceByAgent.computeIfAbsent(
+            logicalAgentId,
+            ignored -> new AtomicLong(0)
+        );
+
+        synchronized (counter) {
+            long sequence = counter.get();
+
+            if (sequence > 0xffff_ffffL) {
+                throw new IllegalStateException(
+                    "IDL sequence exhausted for device: " + logicalAgentId
+                );
+            }
+
+            Map<String, Object> idl = RuntimeStatusIdl.encode(
+                normalized,
+                frameId,
+                sequence
+            );
+
+            // Advance only after encode succeeds. There is no silent uint32
+            // wrap: the next call observes UINT32_MAX + 1 and is rejected.
+            counter.incrementAndGet();
+            return idl;
+        }
     }
 }

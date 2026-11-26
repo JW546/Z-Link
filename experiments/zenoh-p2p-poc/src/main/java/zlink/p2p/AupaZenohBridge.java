@@ -14,6 +14,12 @@ import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -32,6 +38,9 @@ public class AupaZenohBridge {
         String host = args.length > 0 ? args[0] : "127.0.0.1";
         int port = args.length > 1
             ? Integer.parseInt(args[1]) : 19090;
+        String testId = option(args, "--test-id");
+        String reportPath = option(args, "--report");
+        Map<String, Long> published = new LinkedHashMap<>();
 
         System.out.println("==================================");
         System.out.println(" Z-Link AUPA - Zenoh Bridge");
@@ -106,6 +115,10 @@ public class AupaZenohBridge {
                     Map<String, Object> payload =
                         (Map<String, Object>) payloadObject;
 
+                    if (testId != null && !testId.equals(String.valueOf(payload.get("testId")))) {
+                        continue;
+                    }
+
                     if (!(payload.get("idlMessage") instanceof Map<?, ?>)) {
                         System.err.println(
                             "[DROP] Missing unified IDL message"
@@ -152,6 +165,7 @@ public class AupaZenohBridge {
                     String json = GSON.toJson(payload);
 
                     publisher.put(json);
+                    published.merge(deviceId, 1L, Long::sum);
 
                     System.out.println(
                         "[ZENOH-SENT] device=" + deviceId
@@ -167,6 +181,32 @@ public class AupaZenohBridge {
             }
         }
 
+        if (reportPath != null) {
+            Map<String, Object> report = new LinkedHashMap<>();
+            report.put("test_id", testId == null ? "UNAVAILABLE" : testId);
+            report.put("bridge_published", published.values().stream().mapToLong(Long::longValue).sum());
+            List<Map<String, Object>> devices = new ArrayList<>();
+            for (Map.Entry<String, Long> entry : published.entrySet()) {
+                Map<String, Object> device = new LinkedHashMap<>();
+                device.put("device_id", entry.getKey());
+                device.put("bridge_published", entry.getValue());
+                devices.add(device);
+            }
+            report.put("devices", devices);
+            Path path = Paths.get(reportPath);
+            Path parent = path.toAbsolutePath().getParent();
+            if (parent != null) Files.createDirectories(parent);
+            Files.writeString(path, GSON.toJson(report), StandardCharsets.UTF_8);
+            System.out.println("[BRIDGE] report=" + path.toAbsolutePath());
+        }
+
         System.out.println("[CLOSED] AUPA Zenoh bridge closed");
+    }
+
+    private static String option(String[] args, String name) {
+        for (int i = 2; i + 1 < args.length; i++) {
+            if (name.equals(args[i])) return args[i + 1];
+        }
+        return null;
     }
 }
