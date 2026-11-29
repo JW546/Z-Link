@@ -247,7 +247,7 @@ public final class AupaZenohStressReceiver {
             result.put("ingress_to_broker_missing", stageDifference("actual_sent", "local_broker_received"));
             result.put("broker_to_bridge_missing", stageDifferenceFromReports(
                 bridgeReport, "bridge_published", reportTotal(senderReport, "local_broker_received")));
-            result.put("bridge_to_remote_missing", stageDifferenceForward(bridgeReport, "bridge_published", unique));
+            result.put("bridge_to_remote_missing", stageDifferenceForward(bridgeReport, "bridge_published", totalReceived));
             result.put("duplicate_messages", duplicate);
             result.put("out_of_order_messages", outOfOrder);
             result.put("delivery_loss_rate", rate(deliveryMissing, deliveryReference));
@@ -360,7 +360,7 @@ public final class AupaZenohStressReceiver {
                     reportDevice(senderReport, entry.getKey(), "local_broker_status_received"),
                     reportDevice(bridgeReport, entry.getKey(), "bridge_published")));
                 device.put("bridge_to_remote_missing", difference(
-                    reportDevice(bridgeReport, entry.getKey(), "bridge_published"), unique));
+                    reportDevice(bridgeReport, entry.getKey(), "bridge_published"), state.rawReceived));
                 result.add(device);
             }
             return result;
