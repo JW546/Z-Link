@@ -377,8 +377,11 @@ public final class AupaZenohStressReceiver {
             return latencies.isEmpty() ? "UNAVAILABLE" : percentile(percentile);
         }
 
-        private Object difference(Long sent, long received) {
-            return sent == null ? "UNAVAILABLE" : safeDifference(sent, received);
+        private Object difference(Long sent, Long received) {
+            if (sent == null || received == null) {
+                return "UNAVAILABLE";
+            }
+            return safeDifference(sent, received);
         }
 
         private Long reportDevice(Map<String, Object> report, String deviceId, String field) {
