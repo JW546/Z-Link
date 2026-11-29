@@ -173,6 +173,7 @@ public final class AupaZenohStressReceiver {
                     return;
                 }
                 totalReceived++;
+                if (state != null) state.rawReceived++;
                 Map<String, Object> idl = map(payload.get("idlMessage"), "missing idlMessage");
                 Map<String, Object> header = map(idl.get("header"), "missing IDL header");
                 validateIdl(idl, header, device);
@@ -196,7 +197,7 @@ public final class AupaZenohStressReceiver {
                 }
                 validIdlMessages++;
             } catch (RuntimeException e) {
-                totalReceived++;
+                if (state != null) state.invalidMessages++;
                 invalidIdlMessages++;
                 error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             }
@@ -212,11 +213,12 @@ public final class AupaZenohStressReceiver {
             long unique = devices.values().stream().mapToLong(s -> s.sequences.size()).sum();
             long duplicate = devices.values().stream().mapToLong(s -> s.duplicateCount()).sum();
             long outOfOrder = devices.values().stream().mapToLong(s -> s.outOfOrderCount()).sum();
-            long missing = devices.values().stream().mapToLong(s ->
-                Math.max(0L, expectedPerDevice - s.sequences.size())
-            ).sum();
             long expectedTotal = expectedPerDevice * devices.size();
             double measurementWindowSec = expectedPerDevice / frequencyHz;
+            Object missingVsPlanned = safeDifference(expectedTotal, unique);
+            Long actualSent = reportTotal(senderReport, "actual_sent");
+            long deliveryReference = actualSent == null ? expectedTotal : actualSent;
+            Object deliveryMissing = safeDifference(deliveryReference, totalReceived);
 
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("test_id", testId);
@@ -227,17 +229,20 @@ public final class AupaZenohStressReceiver {
             result.put("expected_total", expectedTotal);
             result.put("total_received", totalReceived);
             result.put("planned", expectedTotal);
-            result.put("actual_sent", "UNAVAILABLE_AT_RECEIVER");
-            result.put("local_broker_received", "UNAVAILABLE_AT_RECEIVER");
-            result.put("bridge_published", "UNAVAILABLE_AT_RECEIVER");
+            result.put("actual_sent", numberOrUnavailable(reportTotal(senderReport, "actual_sent")));
+            result.put("local_broker_received", numberOrUnavailable(reportTotal(senderReport, "local_broker_received")));
+            result.put("bridge_published", numberOrUnavailable(reportTotal(bridgeReport, "bridge_published")));
             result.put("remote_received", totalReceived);
             result.put("foreign_test_messages", foreignTestMessages);
             result.put("valid_idl_messages", validIdlMessages);
             result.put("invalid_idl_messages", invalidIdlMessages);
             result.put("unexpected_device_messages", unexpectedDeviceMessages);
             result.put("unique_messages", unique);
-            result.put("missing_messages", missing);
-            result.put("missing_vs_planned", missingMetrics(expectedTotal, unique));
+            result.put("unique_remote_received", unique);
+            // missing_messages measures transport delivery against raw arrivals.
+            // missing_vs_planned measures the valid, de-duplicated message gap.
+            result.put("missing_messages", deliveryMissing);
+            result.put("missing_vs_planned", missingVsPlanned);
             result.put("missing_vs_actual_sent", stageMetric("actual_sent", unique));
             result.put("ingress_to_broker_missing", stageDifference("actual_sent", "local_broker_received"));
             result.put("broker_to_bridge_missing", stageDifferenceFromReports(
@@ -245,8 +250,12 @@ public final class AupaZenohStressReceiver {
             result.put("bridge_to_remote_missing", stageDifferenceForward(bridgeReport, "bridge_published", unique));
             result.put("duplicate_messages", duplicate);
             result.put("out_of_order_messages", outOfOrder);
-            result.put("packet_loss_rate", expectedTotal == 0
-                ? null : ((double) missing / expectedTotal));
+            result.put("delivery_loss_rate", rate(deliveryMissing, deliveryReference));
+            result.put("invalid_message_rate", totalReceived == 0
+                ? 0.0 : ((double) invalidIdlMessages / totalReceived));
+            result.put("valid_delivery_rate", expectedTotal == 0
+                ? "UNAVAILABLE" : ((double) unique / expectedTotal));
+            result.put("packet_loss_rate", rate(deliveryMissing, deliveryReference));
             result.put("measurement_window_sec", measurementWindowSec);
             result.put("aggregate_receive_throughput", totalReceived / measurementWindowSec);
             result.put("vendor_a_receive_throughput",
@@ -275,7 +284,17 @@ public final class AupaZenohStressReceiver {
         }
 
         private Object missingMetrics(long expected, long received) {
-            return Math.max(0L, expected - received);
+            return safeDifference(expected, received);
+        }
+
+        private Object numberOrUnavailable(Long value) {
+            return value == null ? "UNAVAILABLE" : value;
+        }
+
+        private Object rate(Object missing, long denominator) {
+            return missing instanceof Number && denominator > 0
+                ? ((Number) missing).doubleValue() / denominator
+                : "UNAVAILABLE_INCONSISTENT_COUNTS";
         }
 
         private Object stageMetric(String field, long received) {
@@ -316,13 +335,24 @@ public final class AupaZenohStressReceiver {
                 Map<String, Object> device = new LinkedHashMap<>();
                 DeviceStats state = entry.getValue();
                 device.put("device_id", entry.getKey());
+                device.put("remote_received", state.rawReceived);
                 device.put("unique_messages", state.sequences.size());
+                device.put("unique_remote_received", state.sequences.size());
                 device.put("max_sequence", state.maxSequence());
                 device.put("duplicate_messages", state.duplicateCount());
                 device.put("out_of_order_messages", state.outOfOrderCount());
                 long unique = state.sequences.size();
-                device.put("missing_vs_planned", Math.max(0L, expectedPerDevice - unique));
+                device.put("missing_vs_planned", safeDifference(expectedPerDevice, unique));
                 device.put("missing_vs_actual_sent", difference(reportDevice(senderReport, entry.getKey(), "actual_sent"), unique));
+                Long actualSent = reportDevice(senderReport, entry.getKey(), "actual_sent");
+                long deliveryReference = actualSent == null ? expectedPerDevice : actualSent;
+                Object deliveryMissing = safeDifference(deliveryReference, state.rawReceived);
+                device.put("missing_messages", deliveryMissing);
+                device.put("delivery_loss_rate", rate(deliveryMissing, deliveryReference));
+                device.put("invalid_message_rate", state.rawReceived == 0
+                    ? 0.0 : ((double) state.invalidMessages / state.rawReceived));
+                device.put("valid_delivery_rate", expectedPerDevice == 0
+                    ? "UNAVAILABLE" : ((double) unique / expectedPerDevice));
                 device.put("ingress_to_broker_missing", difference(
                     reportDevice(senderReport, entry.getKey(), "actual_sent"),
                     reportDevice(senderReport, entry.getKey(), "local_broker_status_received")));
@@ -366,6 +396,8 @@ public final class AupaZenohStressReceiver {
     }
 
     private static final class DeviceStats {
+        private long rawReceived;
+        private long invalidMessages;
         private final Set<Long> sequences = new HashSet<>();
         private long lastSequence = -1L;
         private long duplicateCount;
